@@ -86,6 +86,16 @@ const WIKI_CITIZENS = [
     'Sevan Nişanyan'
 ];
 
+// İsteğe bağlı sabit görsel geçişleri (Vikipedi'de fotoğraf çıkmayan kişiler için)
+const WIKI_IMAGE_OVERRIDES = {};
+
+async function fetchWikiSummary(lang, title) {
+    const url = `https://${lang}.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title)}`;
+    const res = await fetch(url);
+    if (!res.ok) return null;
+    return res.json();
+}
+
 async function renderWikiCitizens() {
     const container = document.getElementById('wiki-citizens-grid');
     if (!container) return;
@@ -94,32 +104,41 @@ async function renderWikiCitizens() {
 
     for (const title of sorted) {
         const card = document.createElement('article');
-        card.className = 'bg-subtle-light dark:bg-subtle-dark border border-border-light/40 dark:border-border-dark/40 rounded-lg p-4 flex gap-4 items-start';
+        card.className = 'bg-subtle-light dark:bg-subtle-dark border border-border-light/40 dark:border-border-dark/40 rounded-lg p-4 flex gap-4 items-stretch h-full min-h-[144px]';
         card.innerHTML = `<div class="text-xs text-muted-light dark:text-muted-dark">${title} yükleniyor...</div>`;
         container.appendChild(card);
 
         try {
-            const url = `https://tr.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title)}`;
-            const res = await fetch(url);
-            if (!res.ok) throw new Error('Wiki fetch failed');
-            const data = await res.json();
+            const data = await fetchWikiSummary('tr', title);
+            if (!data) throw new Error('Wiki fetch failed');
 
-            const imgSrc = data.thumbnail?.source || 'https://placehold.co/96x120/1a2332/eaecf0?text=Wiki';
+            let imgSrc = WIKI_IMAGE_OVERRIDES[title] || data.thumbnail?.source || null;
+
+            // Türkçe Vikipedi'de fotoğraf yoksa İngilizce Vikipedi'den dene
+            if (!imgSrc) {
+                const enData = await fetchWikiSummary('en', title);
+                imgSrc = enData?.thumbnail?.source || null;
+            }
+
+            if (!imgSrc) {
+                imgSrc = 'https://placehold.co/96x120/1a2332/eaecf0?text=Wiki';
+            }
+
             const wikiUrl = data.content_urls?.desktop?.page || `https://tr.wikipedia.org/wiki/${encodeURIComponent(title)}`;
             const extract = data.extract || 'Özet bulunamadı.';
 
             card.innerHTML = `
-                <img src="${imgSrc}" alt="${data.title}" class="w-20 h-24 rounded object-cover shrink-0 border border-border-light/30 dark:border-border-dark/30" onerror="this.src='https://placehold.co/96x120/1a2332/eaecf0?text=Wiki'">
-                <div class="min-w-0 flex-1">
+                <img src="${imgSrc}" alt="${data.title}" class="w-20 h-24 rounded object-cover shrink-0 border border-border-light/30 dark:border-border-dark/30 self-center" onerror="this.src='https://placehold.co/96x120/1a2332/eaecf0?text=Wiki'">
+                <div class="min-w-0 flex-1 flex flex-col">
                     <h3 class="font-bold text-sm truncate">${data.title}</h3>
-                    <p class="text-xs text-muted-light dark:text-muted-dark mt-1.5 line-clamp-4 leading-relaxed">${extract}</p>
-                    <a href="${wikiUrl}" target="_blank" rel="noopener noreferrer" class="wiki-link inline-block text-xs font-semibold mt-2">Vikipedi'de aç →</a>
+                    <p class="text-xs text-muted-light dark:text-muted-dark mt-1.5 line-clamp-3 leading-relaxed">${extract}</p>
+                    <a href="${wikiUrl}" target="_blank" rel="noopener noreferrer" class="wiki-link inline-block text-xs font-semibold mt-auto pt-2">Vikipedi'de aç →</a>
                 </div>
             `;
         } catch {
             card.innerHTML = `
-                <div class="text-xs text-muted-light dark:text-muted-dark">
-                    <b>${title}</b> verisi alınamadı.
+                <div class="text-xs text-muted-light dark:text-muted-dark flex items-center">
+                    <span><b>${title}</b> verisi alınamadı.</span>
                     <a href="https://tr.wikipedia.org/wiki/${encodeURIComponent(title)}" target="_blank" rel="noopener noreferrer" class="wiki-link ml-1">Vikipedi →</a>
                 </div>
             `;
