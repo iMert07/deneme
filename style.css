@@ -1,13 +1,50 @@
+:root {
+    --wiki-link: #3366cc;
+    --wiki-link-hover: #447ff5;
+    --wiki-border: #c8ccd1;
+    --wiki-surface: #f8f9fa;
+    --wiki-text: #202122;
+}
+
+.dark {
+    --wiki-link: #6b9eff;
+    --wiki-link-hover: #8ab4ff;
+    --wiki-border: #3a3d42;
+    --wiki-surface: #1b1e23;
+    --wiki-text: #eaecf0;
+}
+
+body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Inter", "Helvetica Neue", Arial, sans-serif;
+    font-size: 15px;
+    line-height: 1.65;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+}
+
+main h1,
+main h2,
+main summary {
+    font-family: "Linux Libertine", "Georgia", "Times New Roman", Times, serif;
+    letter-spacing: -0.01em;
+}
+
+main p,
+main li,
+main article p {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Inter", "Helvetica Neue", Arial, sans-serif;
+    color: var(--wiki-text);
+}
+
 .wiki-link {
-    color: #0645ad;
+    color: var(--wiki-link);
     text-decoration: none;
 }
-.dark .wiki-link {
-    color: #3399cc;
-}
 .wiki-link:hover {
+    color: var(--wiki-link-hover);
     text-decoration: underline;
 }
+
 html {
     scroll-behavior: smooth;
 }
@@ -15,31 +52,30 @@ html {
 .wiki-details summary {
     list-style: none;
     cursor: pointer;
+    border-bottom-color: var(--wiki-border) !important;
 }
 .wiki-details summary::-webkit-details-marker {
     display: none;
 }
 .wiki-chevron {
-    transition: transform 0.18s ease;
+    transition: transform 0.16s ease;
 }
 .wiki-details[open] .wiki-chevron {
     transform: rotate(90deg);
 }
 
-/* --- Mobilde dokunma ve metin seçim optimizasyonu (Sözlük standardı) --- */
+/* --- Mobilde dokunma ve metin seçim optimizasyonu --- */
 * {
     -webkit-tap-highlight-color: transparent;
     touch-action: manipulation;
 }
 
-/* Arayüz elemanları, butonlar, menüler ve başlıklar mobilde kazara bloklanmasın */
 header, nav, aside, footer, button, input, h1, h2, h3 {
     -webkit-user-select: none;
     user-select: none;
 }
 
-/* Ansiklopedi metinlerinde ve paragraflarda normal kopyalama/seçim serbest olsun */
-p {
+p, li {
     -webkit-user-select: text;
     user-select: text;
 }
