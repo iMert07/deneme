@@ -71,14 +71,17 @@ searchInput?.addEventListener('input', (e) => {
 // Değerli Yurttaşlarımız (Alfabetik sıra)
 const WIKI_CITIZENS = [
     'Ahmet Kaya',
+    'Ali Nesin',
     'Besim Tibuk',
     'Enver Paşa',
     'Fevzi Çakmak',
     'Hasan Mezarcı',
     'Hüseyin Nihal Atsız',
+    'İsmet Özel',
     'Kazım Karabekir',
     'Mehmet Akif Ersoy',
     'Ömer Seyfettin',
+    'Rıza Nur',
     'Sabahattin Ali',
     'Sevan Nişanyan'
 ];
