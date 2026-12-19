@@ -139,19 +139,75 @@
             <!-- Sağ Taraf Bilgi Kutusu (Infobox) -->
             <div class="float-none sm:float-right sm:ml-6 sm:mb-6 w-full sm:w-80 bg-subtle-light dark:bg-subtle-dark border border-border-light/50 dark:border-border-dark/50 rounded-lg p-4 shadow-sm text-sm">
                 <h3 class="text-center font-bold text-base mb-3 pb-2 border-b border-border-light/30 dark:border-border-dark/30">Anatolya Birliği</h3>
-                <div class="flex justify-center items-center gap-3 mb-3">
-                    <img src="https://i.hizliresim.com/ovdgnf8.png" alt="Bayrak" class="w-32 h-auto rounded shadow-sm border border-border-light/30 dark:border-border-dark/30 object-cover" onerror="this.src='https://placehold.co/130x80/1193d4/ffffff?text=Bayrak'">
-                    <img src="https://i.hizliresim.com/1b1c20se.png" alt="Arma" class="w-20 h-auto rounded shadow-sm border border-border-light/30 dark:border-border-dark/30 object-cover" onerror="this.src='https://placehold.co/80x80/1193d4/ffffff?text=Arma'">
+
+                <!-- Bayrak ve Arma (Ayrı başlıklar) -->
+                <div class="grid grid-cols-2 gap-3 mb-4 pb-3 border-b border-border-light/20 dark:border-border-dark/20 text-center">
+                    <div class="flex flex-col items-center">
+                        <img src="https://i.hizliresim.com/ovdgnf8.png" alt="Bayrak" class="w-full max-w-[128px] h-20 rounded shadow-sm border border-border-light/30 dark:border-border-dark/30 object-cover" onerror="this.src='https://placehold.co/130x80/1193d4/ffffff?text=Bayrak'">
+                        <span class="text-xs text-muted-light dark:text-muted-dark mt-1.5">Bayrak</span>
+                    </div>
+                    <div class="flex flex-col items-center">
+                        <img src="https://i.hizliresim.com/1b1c20se.png" alt="Arma" class="w-20 h-20 rounded shadow-sm border border-border-light/30 dark:border-border-dark/30 object-contain" onerror="this.src='https://placehold.co/80x80/1193d4/ffffff?text=Arma'">
+                        <span class="text-xs text-muted-light dark:text-muted-dark mt-1.5">Arma</span>
+                    </div>
                 </div>
-                <p class="text-center text-xs text-muted-light dark:text-muted-dark mb-4">Birliğin Bayrağı ve Arması</p>
-                
-                <div class="space-y-2 text-xs">
-                    <div class="flex justify-between py-1 border-b border-border-light/20 dark:border-border-dark/20"><span class="font-semibold">Kuruluş:</span> <span>1071</span></div>
-                    <div class="flex justify-between py-1 border-b border-border-light/20 dark:border-border-dark/20"><span class="font-semibold">Resmi Dil:</span> <a href="#demografi" class="wiki-link">Orum Dili</a></div>
-                    <div class="flex justify-between py-1 border-b border-border-light/20 dark:border-border-dark/20"><span class="font-semibold">Başkent:</span> <span>Bursa</span></div>
-                    <div class="flex justify-between py-1 border-b border-border-light/20 dark:border-border-dark/20"><span class="font-semibold">Resmi Yazı:</span> <a href="https://i.hizliresim.com/oeji9uj.png" target="_blank" class="wiki-link">Özel Alfabe</a></div>
-                    <div class="flex justify-between py-1 border-b border-border-light/20 dark:border-border-dark/20"><span class="font-semibold">Milli Marş:</span> <a href="https://i.hizliresim.com/j3fgrfn.png" target="_blank" class="wiki-link">Birlik</a></div>
-                    <div class="flex justify-between py-1"><span class="font-semibold">Saat/Takvim:</span> <span>Anatolya Zamanı</span></div>
+
+                <div class="text-xs">
+                    <!-- Başkent ve En kalabalık kent (Aynı çizgi aralığında, altlı üstlü) -->
+                    <div class="py-2 border-b border-border-light/20 dark:border-border-dark/20 space-y-1.5">
+                        <div class="flex justify-between gap-2">
+                            <span class="font-semibold">Başkent:</span>
+                            <span class="text-right">Bursa</span>
+                        </div>
+                        <div class="flex justify-between gap-2">
+                            <span class="font-semibold">En kalabalık kent:</span>
+                            <span class="text-right">Fatih</span>
+                        </div>
+                    </div>
+
+                    <!-- Resmî dil ve Yaygın azınlık dilleri (Aynı çizgi aralığında) -->
+                    <div class="py-2 border-b border-border-light/20 dark:border-border-dark/20 space-y-1.5">
+                        <div class="flex justify-between gap-2">
+                            <span class="font-semibold">Resmî dil:</span>
+                            <a href="#demografi" class="wiki-link text-right">Orum Dili</a>
+                        </div>
+                        <div class="flex justify-between gap-2">
+                            <span class="font-semibold shrink-0">Yaygın azınlık dilleri:</span>
+                            <span class="text-right">Kürtçe, Arapça, Ermenice, Yunanca</span>
+                        </div>
+                    </div>
+
+                    <!-- Etnik gruplar -->
+                    <div class="py-2 border-b border-border-light/20 dark:border-border-dark/20">
+                        <div class="flex justify-between gap-2 items-start">
+                            <span class="font-semibold shrink-0">Etnik gruplar:</span>
+                            <div class="text-right space-y-0.5">
+                                <div>%75 Yörükler</div>
+                                <div>%14 Kürtler</div>
+                                <div>%4 Araplar</div>
+                                <div>%2 Zazalar</div>
+                                <div>%5 Diğer</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Mevcut diğer alanlar -->
+                    <div class="flex justify-between py-2 border-b border-border-light/20 dark:border-border-dark/20">
+                        <span class="font-semibold">Kuruluş:</span>
+                        <span>1071</span>
+                    </div>
+                    <div class="flex justify-between py-2 border-b border-border-light/20 dark:border-border-dark/20">
+                        <span class="font-semibold">Resmî yazı:</span>
+                        <a href="https://i.hizliresim.com/oeji9uj.png" target="_blank" class="wiki-link">Özel Alfabe</a>
+                    </div>
+                    <div class="flex justify-between py-2 border-b border-border-light/20 dark:border-border-dark/20">
+                        <span class="font-semibold">Millî marş:</span>
+                        <a href="https://i.hizliresim.com/j3fgrfn.png" target="_blank" class="wiki-link">Birlik</a>
+                    </div>
+                    <div class="flex justify-between py-2">
+                        <span class="font-semibold">Saat/Takvim:</span>
+                        <span>Anatolya Zamanı</span>
+                    </div>
                 </div>
             </div>
 
