@@ -6,12 +6,13 @@ let currentSelectedLetter = null;
 let currentLetterPage = 0;
 let sortConfig = { key: 'harf', direction: 'asc' }; 
 let etySortConfig = { key: 'label', direction: 'asc' }; 
-let lenSortConfig = { key: 'length', direction: 'asc' };
+let lenSortConfig = { key: 'length', direction: 'asc', mode: 'harf' }; // mode: 'harf' | 'hece'
 
 let activeOriginFilter = null;
 let currentOriginPage = 0;
 
 let activeLengthFilter = null;
+let activeLengthMode = 'harf';
 let currentLengthPage = 0;
 
 let activeTypeFilter = null; // "Fiil", "Canlı", "Renk", "Element"
@@ -207,9 +208,16 @@ function handleRouteChange() {
     } else if (hash === 'uzunluk-dagilimi') {
         showLengthPage(true);
     } else if (parts[0] === 'uzunluk') {
-        const len = parseInt(parts[1], 10) || 1;
-        const page = parts[2] ? Math.max(0, parseInt(parts[2], 10) - 1) : 0;
-        showLengthWordList(len, page, true);
+        if (parts[1] === 'harf' || parts[1] === 'hece') {
+            const mode = parts[1];
+            const len = parseInt(parts[2], 10) || 1;
+            const page = parts[3] ? Math.max(0, parseInt(parts[3], 10) - 1) : 0;
+            showLengthWordList(len, page, true, mode);
+        } else {
+            const len = parseInt(parts[1], 10) || 1;
+            const page = parts[2] ? Math.max(0, parseInt(parts[2], 10) - 1) : 0;
+            showLengthWordList(len, page, true, 'harf');
+        }
     } else if (parts[0] === 'fiiller') {
         const page = parts[1] ? Math.max(0, parseInt(parts[1], 10) - 1) : 0;
         showTypeWordList('Fiil', 'Fiiller', page, true);
@@ -292,7 +300,7 @@ function initButtons() {
             if (activeOriginFilter) {
                 showEtymologyWordList(activeOriginFilter, currentOriginPage, true);
             } else if (activeLengthFilter !== null) {
-                showLengthWordList(activeLengthFilter, currentLengthPage, true);
+                showLengthWordList(activeLengthFilter, currentLengthPage, true, activeLengthMode);
             } else if (activeTypeFilter) {
                 showTypeWordList(activeTypeFilter, activeTypeTitle, currentTypePage, true);
             } else if (currentSelectedLetter) {
@@ -464,7 +472,7 @@ function showEtyPage(fromHash = false) {
     if (!fromHash) setRoute('koken-dagilimi');
 }
 
-// ==================== UZUNLUK DAĞILIMI BÖLÜMÜ ====================
+// ==================== UZUNLUK DAĞILIMI BÖLÜMÜ (HARF & HECE) ====================
 function ensureLengthSection() {
     let sec = document.getElementById('length-section');
     if (!sec) {
@@ -492,17 +500,33 @@ function getWordLengthCount(word) {
     return word.replace(/\s/g, '').length;
 }
 
+// Türkçe ünlüleri (şapkalı ünlüler dahil) sayarak hece sayısı hesapla
+function getSyllableCount(word) {
+    if (!word) return 0;
+    const cleaned = normalizeCircumflex(word).toLocaleLowerCase('tr-TR');
+    const matches = cleaned.match(/[aeıioöuü]/g);
+    return matches ? matches.length : 0;
+}
+
+function getMetricValue(word, mode) {
+    return mode === 'hece' ? getSyllableCount(word) : getWordLengthCount(word);
+}
+
 function renderLengthStats() {
     const container = document.getElementById('length-container');
     if (!container) return;
 
+    const mode = lenSortConfig.mode || 'harf';
     let lenMap = {};
     let totalEntries = 0;
+
     allWords.forEach(w => {
         if (!w.Sözcük || w.Sözcük.trim() === "") return;
-        totalEntries++;
-        const len = getWordLengthCount(w.Sözcük.trim());
-        if (len > 0) lenMap[len] = (lenMap[len] || 0) + 1;
+        const val = getMetricValue(w.Sözcük.trim(), mode);
+        if (val > 0) {
+            totalEntries++;
+            lenMap[val] = (lenMap[val] || 0) + 1;
+        }
     });
 
     let lenData = Object.keys(lenMap).map(k => {
@@ -518,26 +542,44 @@ function renderLengthStats() {
         return lenSortConfig.direction === 'asc' ? b.count - a.count : a.count - b.count;
     });
 
+    const t_harf = isGreek ? convertToGreek('Harf') : 'Harf';
+    const t_hece = isGreek ? convertToGreek('Hece') : 'Hece';
     const t_uzunluk = isGreek ? convertToGreek('Uzunluk') : 'Uzunluk';
     const t_adet = isGreek ? convertToGreek('Adet') : 'Adet';
     const t_oran = isGreek ? convertToGreek('Oran') : 'Oran';
 
-    container.innerHTML = `<div class="col-span-full mb-8 flex justify-center items-center select-none"><div class="inline-flex items-center bg-subtle-light dark:bg-subtle-dark p-1.5 rounded-2xl border border-subtle-light dark:border-subtle-dark shadow-sm gap-2"><button onclick="setLenSort('length')" class="px-4 py-2 rounded-xl font-bold text-[11px] uppercase tracking-widest transition-all ${lenSortConfig.key === 'length' ? 'bg-primary text-white shadow-md' : 'opacity-50 hover:opacity-100'}">${t_uzunluk}</button><button onclick="setLenSort('count')" class="px-4 py-2 rounded-xl font-bold text-[11px] uppercase tracking-widest transition-all ${lenSortConfig.key === 'count' ? 'bg-primary text-white shadow-md' : 'opacity-50 hover:opacity-100'}">${t_adet}</button><div class="h-8 w-[1px] bg-foreground-light/10 dark:bg-foreground-dark/10 mx-1"></div><button onclick="toggleLenDirection()" class="w-10 h-10 flex items-center justify-center rounded-xl bg-primary text-white shadow-md"><span class="text-xl font-bold">${lenSortConfig.direction === 'asc' ? '↓' : '↑'}</span></button></div></div>`;
+    container.innerHTML = `
+        <div class="col-span-full mb-8 flex flex-wrap justify-center items-center gap-3 select-none">
+            <div class="inline-flex items-center bg-subtle-light dark:bg-subtle-dark p-1.5 rounded-2xl border border-subtle-light dark:border-subtle-dark shadow-sm gap-2">
+                <button onclick="setLenMode('harf')" class="px-4 py-2 rounded-xl font-bold text-[11px] uppercase tracking-widest transition-all ${mode === 'harf' ? 'bg-primary text-white shadow-md' : 'opacity-50 hover:opacity-100'}">${t_harf}</button>
+                <button onclick="setLenMode('hece')" class="px-4 py-2 rounded-xl font-bold text-[11px] uppercase tracking-widest transition-all ${mode === 'hece' ? 'bg-primary text-white shadow-md' : 'opacity-50 hover:opacity-100'}">${t_hece}</button>
+            </div>
+            <div class="inline-flex items-center bg-subtle-light dark:bg-subtle-dark p-1.5 rounded-2xl border border-subtle-light dark:border-subtle-dark shadow-sm gap-2">
+                <button onclick="setLenSort('length')" class="px-4 py-2 rounded-xl font-bold text-[11px] uppercase tracking-widest transition-all ${lenSortConfig.key === 'length' ? 'bg-primary text-white shadow-md' : 'opacity-50 hover:opacity-100'}">${t_uzunluk}</button>
+                <button onclick="setLenSort('count')" class="px-4 py-2 rounded-xl font-bold text-[11px] uppercase tracking-widest transition-all ${lenSortConfig.key === 'count' ? 'bg-primary text-white shadow-md' : 'opacity-50 hover:opacity-100'}">${t_adet}</button>
+                <div class="h-8 w-[1px] bg-foreground-light/10 dark:bg-foreground-dark/10 mx-1"></div>
+                <button onclick="toggleLenDirection()" class="w-10 h-10 flex items-center justify-center rounded-xl bg-primary text-white shadow-md"><span class="text-xl font-bold">${lenSortConfig.direction === 'asc' ? '↓' : '↑'}</span></button>
+            </div>
+        </div>
+    `;
 
     lenData.forEach(item => {
         const box = document.createElement('div');
         box.className = "bg-subtle-light dark:bg-subtle-dark rounded-xl border border-subtle-light dark:border-subtle-dark overflow-hidden shadow-sm select-none hover:border-primary transition-all flex flex-col h-full cursor-pointer group";
-        box.onclick = () => showLengthWordList(item.length, 0);
+        box.onclick = () => showLengthWordList(item.length, 0, false, mode);
         box.innerHTML = `<div class="bg-primary group-hover:opacity-90 text-white text-center py-2 font-bold text-xl transition-opacity">${item.length}</div><div class="flex divide-x divide-subtle-light dark:divide-subtle-dark text-center mt-auto"><div class="flex-1 py-3 leading-tight"><p class="text-[10px] opacity-50 uppercase font-bold mb-1">${t_adet}</p><p class="text-lg font-bold text-primary">${item.count}</p></div><div class="flex-1 py-3 leading-tight"><p class="text-[10px] opacity-50 uppercase font-bold mb-1">${t_oran}</p><p class="text-lg font-bold">%${item.percent}</p></div></div>`;
         container.appendChild(box);
     });
 }
 
+function setLenMode(mode) { lenSortConfig.mode = mode; renderLengthStats(); }
 function setLenSort(key) { lenSortConfig.key = key; renderLengthStats(); }
 function toggleLenDirection() { lenSortConfig.direction = lenSortConfig.direction === 'asc' ? 'desc' : 'asc'; renderLengthStats(); }
 
-function showLengthWordList(targetLength, page = 0, fromHash = false) {
+function showLengthWordList(targetLength, page = 0, fromHash = false, mode = 'harf') {
     activeLengthFilter = targetLength;
+    activeLengthMode = mode;
+    lenSortConfig.mode = mode;
     currentLengthPage = page;
     activeOriginFilter = null;
     activeTypeFilter = null;
@@ -555,7 +597,8 @@ function showLengthWordList(targetLength, page = 0, fromHash = false) {
 
     const list = document.getElementById('alphabet-list');
     if (list) {
-        const labelText = isGreek ? convertToGreek(`${targetLength} Harfli Kelimeler`) : `${targetLength} Harfli Kelimeler`;
+        const rawLabel = mode === 'hece' ? `${targetLength} Heceli Kelimeler` : `${targetLength} Harfli Kelimeler`;
+        const labelText = isGreek ? convertToGreek(rawLabel) : rawLabel;
         const backText = isGreek ? convertToGreek("Geri Dön") : "Geri Dön";
         list.innerHTML = `<div class="col-span-full py-2 px-4 text-center font-bold text-primary text-lg flex flex-wrap items-center justify-center gap-4"><span>${labelText}</span><button onclick="showLengthPage()" class="text-xs bg-muted-light/20 px-3 py-1 rounded-lg hover:bg-primary hover:text-white transition-colors">${backText}</button></div>`;
     }
@@ -567,7 +610,7 @@ function showLengthWordList(targetLength, page = 0, fromHash = false) {
 
     const filtered = allWords.filter(w => {
         if (!w.Sözcük || w.Sözcük.trim() === "") return false;
-        return getWordLengthCount(w.Sözcük.trim()) === targetLength;
+        return getMetricValue(w.Sözcük.trim(), mode) === targetLength;
     }).sort((a, b) => a.Sözcük.localeCompare(b.Sözcük, 'tr'));
 
     const start = page * PAGE_SIZE;
@@ -586,14 +629,14 @@ function showLengthWordList(targetLength, page = 0, fromHash = false) {
             const pBtn = document.createElement('button');
             pBtn.className = `w-10 h-10 flex items-center justify-center rounded font-bold transition-all select-none ${i === page ? 'bg-primary text-white' : 'bg-subtle-light/50 dark:bg-subtle-dark hover:bg-primary/20'}`;
             pBtn.innerText = i + 1;
-            pBtn.onclick = () => { showLengthWordList(targetLength, i); };
+            pBtn.onclick = () => { showLengthWordList(targetLength, i, false, mode); };
             pagDiv.appendChild(pBtn);
         }
     }
 
     if (!fromHash) {
         const pageSuffix = page > 0 ? '/' + (page + 1) : '';
-        setRoute('uzunluk/' + targetLength + pageSuffix);
+        setRoute(`uzunluk/${mode}/${targetLength}${pageSuffix}`);
     }
 }
 
@@ -1056,7 +1099,6 @@ const ENDLESS_TESTS = [
     { key: 'test_def', title: 'Tanım Testi', desc: 'Tanımdan aynı türde kelime bulma', points: 25, type: 'definition_only', icon: '?' }
 ];
 
-// Sürekli testlerin açılması için İKİ eşik dersin de (6. ve 12.) geçilmiş olması gerekir
 function isTestsUnlocked() {
     const orumDone = ['1','2','3','4','5'].every(k => learnState.completedKeys.includes(k)) || learnState.completedKeys.includes('6');
     const latinDone = ['7','8','9','10','11'].every(k => learnState.completedKeys.includes(k)) || learnState.completedKeys.includes('12');
