@@ -138,7 +138,7 @@ const translations = {
     } 
 };
 
-// ==================== ANA SAYFA DÜZENİ (KELİME SAYISI -> ÖĞRENME KARTI -> KEŞFET) ====================
+// ==================== ANA SAYFA DÜZENİ (KELİME SAYISI -> ÖĞRENME KUTUSU -> KEŞFET) ====================
 function setupHomeLayout() {
     const statsCard = document.getElementById('stats-card');
     const randomCard = document.getElementById('random-word-card');
@@ -146,10 +146,10 @@ function setupHomeLayout() {
 
     const parent = randomCard.parentElement;
 
-    // Kelime sayısını Keşfet'in üstüne taşı
+    // 1. Kelime sayısı kutusunu Keşfet'in üstüne al
     parent.insertBefore(statsCard, randomCard);
 
-    // Mavi "Eğlenerek Öğren" kutusunu oluştur ve Kelime Sayısı ile Keşfet arasına koy
+    // 2. Mavi "Eğlenerek Öğren" kutusunu Kelime sayısı kutusunun hemen altına koy
     let banner = document.getElementById('home-learn-banner');
     if (!banner) {
         banner = document.createElement('button');
@@ -157,8 +157,9 @@ function setupHomeLayout() {
         banner.id = 'home-learn-banner';
         banner.className = 'w-full text-left bg-[#1294d4] hover:bg-[#0f85bf] text-white rounded-2xl p-5 sm:p-6 shadow-md border-b-4 border-[#0d73a8] transition-all cursor-pointer my-4 flex items-center justify-between gap-4';
         banner.onclick = () => showLearnPage();
-        statsCard.after(banner);
     }
+    statsCard.insertAdjacentElement('afterend', banner);
+
     updateHomeLearnBanner();
 }
 
@@ -1219,12 +1220,13 @@ function showLearnPage(fromHash = false) {
     if (learnSec) {
         learnSec.classList.remove('hidden');
 
-        // Öğrenme sayfasındaki mavi "Eğlenerek Öğren" başlık kutusunu kaldır/gizle
+        // Öğrenme sayfasındaki mavi "Eğlenerek Öğren" başlık kutusunu kesin olarak gizle
         learnSec.querySelectorAll('div').forEach(el => {
-            if (el.querySelector('#orum-path-container')) return;
-            const txt = (el.textContent || '');
-            if (txt.includes('ORUM DİLİ ÖĞRENME YOLU') && txt.includes('Eğlenerek Öğren')) {
-                el.classList.add('hidden');
+            if (el.id === 'orum-endless-tests-bar' || el.id === 'orum-path-container') return;
+            if (el.querySelector('#orum-path-container') || el.querySelector('#orum-endless-tests-bar')) return;
+            const txt = (el.textContent || '').toLocaleLowerCase('tr-TR');
+            if (txt.includes('eğlenerek öğren') && txt.includes('düğümlere tıklayarak')) {
+                el.style.display = 'none';
             }
         });
     }
