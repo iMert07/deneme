@@ -21,6 +21,17 @@ const PAGE_SIZE = 36;
 const customAlphabet = "ABCÇDEFGĞHIİJKLMNOÖPRSŞTUÜVXYZ".split("");
 const latinToGreekMap = { "a":"Α","A":"Α", "b":"Β","B":"Β", "c":"J","C":"J", "ç":"C","Ç":"C", "d":"D","D":"D", "e":"Ε","E":"Ε", "f":"F","F":"F", "g":"G","G":"G", "ğ":"Γ","Ğ":"Γ", "h":"Η","H":"Η", "ı":"Ь","I":"Ь", "i":"Ͱ","İ":"Ͱ", "j":"Σ","J":"Σ", "k":"Κ","K":"Κ", "l":"L","L":"L", "m":"Μ","M":"Μ", "n":"Ν","N":"Ν", "o":"Q","O":"Q", "ö":"Ω","Ö":"Ω", "p":"Π","P":"Π", "r":"Ρ","R":"Ρ", "s":"S","S":"S", "ş":"Ш","Ş":"Ш", "t":"Τ","T":"Τ", "u":"U","U":"U", "ü":"Υ","Ü":"Υ", "v":"V","V":"V", "x":"Ψ","X":"Ψ", "y":"R","Y":"R", "z":"Ζ","Z":"Z" };
 
+// Şapkalı harfleri normalize et (â->A, î->I, û->U vb.)
+function normalizeCircumflex(str) {
+    if (!str) return "";
+    return str
+        .replace(/[âÂàÀáÁäÄ]/g, 'A')
+        .replace(/[êÊèÈéÉëË]/g, 'E')
+        .replace(/[îÎìÌíÍïÏ]/g, 'İ')
+        .replace(/[ôÔòÒóÓ]/g, 'O')
+        .replace(/[ûÛùÙúÚ]/g, 'U');
+}
+
 // ==================== ULUSLARARASI LATİN TABLOSU ====================
 // Orum karakteri -> Latin:
 // A, B, Π=B, C, D, E, F, G, H, Ͱ=I, Ь=I, J, K, L, M, N, Ω=O, P, Q, R, S, T, U, V, Ш=W, Σ=W, Ψ=X, Γ=X, Y, Z
@@ -43,13 +54,15 @@ Object.keys(latinToGreekMap).forEach(ch => {
     }
 });
 
+// zEKA gibi büyük/küçük harf sorununu tamamen engeller ve şapkalı harfleri temizler
 function convertToIntlLatin(str) {
     if (!str) return "";
-    return str.split('').map(ch => {
+    const cleaned = normalizeCircumflex(str);
+    return cleaned.split('').map(ch => {
         if (GREEK_TO_INTL_MAP[ch]) return GREEK_TO_INTL_MAP[ch];
         const up = ch.toLocaleUpperCase('tr-TR');
         if (ORUM_LATINIZATION_MAP[up]) return ORUM_LATINIZATION_MAP[up];
-        return ch;
+        return up;
     }).join('');
 }
 
@@ -760,7 +773,10 @@ function calculateStats() {
 }
 
 function normalizeString(str) { return str ? str.toLocaleLowerCase('tr-TR') : ''; }
-function convertToGreek(str) { if(!str) return ""; return str.split('').map(char => latinToGreekMap[char] || char).join(''); }
+function convertToGreek(str) {
+    if (!str) return "";
+    return normalizeCircumflex(str).split('').map(char => latinToGreekMap[char] || char).join('');
+}
 
 function updateText(lang) { 
     document.querySelectorAll('[data-key]').forEach(el => { 
@@ -778,7 +794,7 @@ function updateText(lang) {
 function toggleMobileMenu() { document.getElementById('mobile-menu').classList.toggle('hidden'); }
 
 // ==================== ORUM DİLİ ÖĞRENME OYUNU ====================
-const ORUM_GAME_KEY = 'orum_learn_v6_state';
+const ORUM_GAME_KEY = 'orum_learn_v7_state';
 const QUESTIONS_PER_ROUND = 12;
 
 let learnState = JSON.parse(localStorage.getItem(ORUM_GAME_KEY)) || {
@@ -812,7 +828,6 @@ function findLessonKeyForLetter(lat, groupOffset) {
     return null;
 }
 
-// 1-6: Orum (başlıklar Orum harfleriyle), 7-12: Latin (başlıklar Türkçe Latin harfleriyle)
 const ORUM_PATH_NODES = [
     { key: '1', step: 1, icon: 'Ͱ', label: `1. ${groupToOrumLabel(MEB_GROUPS[0])}`, title: `1. Grup (Orum): ${groupToOrumLabel(MEB_GROUPS[0])}`, points: 20, offset: '-translate-x-4 sm:-translate-x-8', type: 'letters_orum', letters: MEB_GROUPS[0] },
     { key: '2', step: 2, icon: 'Q', label: `2. ${groupToOrumLabel(MEB_GROUPS[1])}`, title: `2. Grup (Orum): ${groupToOrumLabel(MEB_GROUPS[1])}`, points: 20, offset: 'translate-x-6 sm:translate-x-10', type: 'letters_orum', letters: MEB_GROUPS[1] },
@@ -830,10 +845,10 @@ const ORUM_PATH_NODES = [
 ];
 
 const ENDLESS_TESTS = [
-    { key: 'test_orum', title: 'Orum Testi', desc: 'Madde başlarında Türkçe ↔ Orum', points: 25, type: 'orum_words', icon: 'Α' },
-    { key: 'test_lat', title: 'Latin Testi', desc: 'Geniş havuzda uluslararası Latin', points: 30, type: 'word_latin', icon: 'W' },
-    { key: 'test_syn', title: 'Eş Anlamlı Testi', desc: 'Kelime ve eş anlamlı eşleştirme', points: 25, type: 'synonym_only', icon: '≡' },
-    { key: 'test_def', title: 'Tanım Testi', desc: 'Sözlükteki anlamı bulma', points: 25, type: 'definition_only', icon: '?' }
+    { key: 'test_orum', title: 'Orum Testi', desc: 'Türe göre Türkçe ↔ Orum', points: 25, type: 'orum_words', icon: 'Α' },
+    { key: 'test_lat', title: 'Latin Testi', desc: 'Türe göre uluslararası Latin', points: 30, type: 'word_latin', icon: 'W' },
+    { key: 'test_syn', title: 'Eş Anlamlı Testi', desc: 'Aynı türde eş anlamlı seçme', points: 25, type: 'synonym_only', icon: '≡' },
+    { key: 'test_def', title: 'Tanım Testi', desc: 'Tanımdan aynı türde kelime bulma', points: 25, type: 'definition_only', icon: '?' }
 ];
 
 function isTestsUnlocked() {
@@ -929,7 +944,6 @@ function renderOrumPath() {
     ORUM_PATH_NODES.forEach(node => {
         const isWeak = (learnState.weakKeys || []).includes(node.key);
         const isCompleted = learnState.completedKeys.includes(node.key);
-        // Tamamlanmış veya eksik işaretli dersler her zaman açık kalır
         const isUnlocked = node.alwaysOpen || isCompleted || isWeak || node.step <= learnState.unlockedStep;
         const isCurrent = isUnlocked && !isCompleted && !isWeak;
 
@@ -1016,25 +1030,31 @@ function sampleWithRepeats(arr, count) {
     return out;
 }
 
-function shortMeaning(text, maxLen = 58) {
-    if (!text) return "";
-    const firstPart = text.split(/[.;]/)[0].trim();
-    const base = firstPart.length >= 8 ? firstPart : text.trim();
-    return base.length > maxLen ? base.slice(0, maxLen - 3).trim() + "..." : base;
+// Kelimenin türünü normalize et (aynı türdeki çeldiricileri seçmek için)
+function getWordTypeKey(wordObj) {
+    if (!wordObj || !wordObj.Tür) return "";
+    return normalizeString(wordObj.Tür.split(/[,/]/)[0].trim());
 }
 
-function getExtendedWordPool() {
-    const set = new Set();
-    allWords.forEach(w => {
-        if (w.Sözcük && w.Sözcük.trim().length > 1) set.add(w.Sözcük.trim());
-        if (w['Eş Anlamlılar']) {
-            w['Eş Anlamlılar'].split(',').forEach(s => {
-                const cleaned = s.trim();
-                if (cleaned.length > 1) set.add(cleaned);
-            });
+// Aynı türden 3 çeldirici seç; yetmezse genel havuzdan tamamla
+function pickSameTypeDistractors(targetObj, pool, count = 3) {
+    const targetType = getWordTypeKey(targetObj);
+    const targetWordNorm = normalizeString(targetObj.Sözcük || "");
+
+    const others = pool.filter(w => normalizeString(w.Sözcük || "") !== targetWordNorm);
+    const sameType = targetType
+        ? others.filter(w => getWordTypeKey(w) === targetType)
+        : [];
+
+    const chosen = shuffleArr(sameType).slice(0, count);
+    if (chosen.length < count) {
+        const chosenSet = new Set(chosen.map(c => normalizeString(c.Sözcük || "")));
+        const fallback = shuffleArr(others.filter(w => !chosenSet.has(normalizeString(w.Sözcük || ""))));
+        while (chosen.length < count && fallback.length > 0) {
+            chosen.push(fallback.pop());
         }
-    });
-    return [...set];
+    }
+    return chosen;
 }
 
 // Orum harf sorusu: Türkçe (red) <-> Orum (blue)
@@ -1060,7 +1080,6 @@ function buildOrumLetterQuestion(lat, allOrumLetters) {
 }
 
 // Latin harf sorusu: bir yön hep Latin (yellow/amber), diğeri Türkçe (red) veya Orum (blue)
-// Çift eşleşen harfler (ör. W -> Ш ve Σ) aynı soruda çeldirici olarak yan yana gelmez.
 function buildLatinLetterQuestion(lat, allOrumLetters) {
     const gr = latinToGreekMap[lat] || lat;
     const intl = ORUM_LATINIZATION_MAP[lat] || lat;
@@ -1092,7 +1111,6 @@ function buildLatinLetterQuestion(lat, allOrumLetters) {
     }
 
     const toOrum = mode === 3;
-    // excludeSameIntl = true -> Örneğin W sorulduğunda şıklarda hem Ш hem Σ olmaz, tek doğru şık olur.
     const distractors = pickConfusableDistractors(lat, allOrumLetters, true);
     const opts = shuffleArr([lat, ...distractors]).map(o => ({
         label: toOrum ? (latinToGreekMap[o] || o) : o,
@@ -1112,9 +1130,7 @@ function buildLatinLetterQuestion(lat, allOrumLetters) {
 }
 
 function generateQuestionsForNode(node) {
-    const headwords = allWords
-        .map(w => w.Sözcük ? w.Sözcük.trim() : '')
-        .filter(s => s.length > 1);
+    const validWords = allWords.filter(w => w.Sözcük && w.Sözcük.trim().length > 1);
     const allOrumLetters = Object.keys(ORUM_LATINIZATION_MAP);
 
     if (node.type === 'letters_orum') {
@@ -1130,11 +1146,12 @@ function generateQuestionsForNode(node) {
         return shuffleArr(allOrumLetters).slice(0, QUESTIONS_PER_ROUND).map(lat => buildLatinLetterQuestion(lat, allOrumLetters));
     }
 
-    // Sürekli Test 1: Orum Testi (12 soru)
+    // Sürekli Test 1: Orum Testi (12 soru, aynı türde çeldiriciler)
     if (node.type === 'orum_words') {
-        if (headwords.length < 4) return [];
-        return sampleWithRepeats(headwords, QUESTIONS_PER_ROUND).map(target => {
-            const distractors = shuffleArr(headwords.filter(w => w !== target)).slice(0, 3);
+        if (validWords.length < 4) return [];
+        return sampleWithRepeats(validWords, QUESTIONS_PER_ROUND).map(targetObj => {
+            const target = targetObj.Sözcük.trim();
+            const distractors = pickSameTypeDistractors(targetObj, validWords, 3).map(w => w.Sözcük.trim());
             const toTurkish = Math.random() > 0.5;
             const opts = shuffleArr([target, ...distractors]).map(w => ({
                 label: toTurkish ? w : convertToGreek(w),
@@ -1153,15 +1170,17 @@ function generateQuestionsForNode(node) {
         });
     }
 
-    // Sürekli Test 2: Latin Testi (12 soru)
+    // Sürekli Test 2: Latin Testi (12 soru, aynı türde çeldiriciler, büyük harf normalize)
     if (node.type === 'word_latin') {
-        const pool = getExtendedWordPool();
-        if (pool.length < 4) return [];
-        return sampleWithRepeats(pool, QUESTIONS_PER_ROUND).map(target => {
+        if (validWords.length < 4) return [];
+        return sampleWithRepeats(validWords, QUESTIONS_PER_ROUND).map(targetObj => {
+            const target = targetObj.Sözcük.trim();
             const targetIntl = convertToIntlLatin(target);
-            const distractors = shuffleArr(pool.filter(w => convertToIntlLatin(w) !== targetIntl)).slice(0, 3);
+            const sameTypeOthers = pickSameTypeDistractors(targetObj, validWords, 12)
+                .filter(w => convertToIntlLatin(w.Sözcük.trim()) !== targetIntl)
+                .slice(0, 3);
             const showGreek = Math.random() > 0.5;
-            const opts = shuffleArr([target, ...distractors]).map(w => {
+            const opts = shuffleArr([target, ...sameTypeOthers.map(w => w.Sözcük.trim())]).map(w => {
                 const intl = convertToIntlLatin(w);
                 return { label: intl, val: intl };
             });
@@ -1178,49 +1197,50 @@ function generateQuestionsForNode(node) {
         });
     }
 
-    // Sürekli Test 3: Eş Anlamlı Testi (12 soru)
+    // Sürekli Test 3: Eş Anlamlı Testi (12 soru, aynı türde çeldiriciler)
     if (node.type === 'synonym_only') {
-        const validSyn = allWords.filter(w => w.Sözcük && w['Eş Anlamlılar'] && w['Eş Anlamlılar'].trim().length > 1);
+        const validSyn = validWords.filter(w => w['Eş Anlamlılar'] && w['Eş Anlamlılar'].trim().length > 1);
         if (validSyn.length < 4) return [];
-        return sampleWithRepeats(validSyn, QUESTIONS_PER_ROUND).map(target => {
-            const synList = target['Eş Anlamlılar'].split(',').map(s => s.trim()).filter(Boolean);
+        return sampleWithRepeats(validSyn, QUESTIONS_PER_ROUND).map(targetObj => {
+            const synList = targetObj['Eş Anlamlılar'].split(',').map(s => s.trim()).filter(Boolean);
             const correctSyn = synList[Math.floor(Math.random() * synList.length)];
-            const distractors = shuffleArr(validSyn.filter(w => w.Sözcük !== target.Sözcük))
-                .slice(0, 3)
+            const distractors = pickSameTypeDistractors(targetObj, validSyn, 3)
                 .map(w => w['Eş Anlamlılar'].split(',')[0].trim());
             const opts = shuffleArr([correctSyn, ...distractors]).map(s => ({ label: s, val: s }));
             return {
                 q: 'Bu kelimenin eş anlamlısı hangisidir?',
-                dirLabel: 'Eş Anlamlı',
+                dirLabel: targetObj.Tür ? targetObj.Tür.trim() : 'Eş Anlamlı',
                 promptTheme: 'neutral',
                 optTheme: 'neutral',
-                prompt: target.Sözcük,
+                prompt: targetObj.Sözcük.trim(),
                 opts,
                 ans: correctSyn,
-                note: `${target.Sözcük} = ${correctSyn}`
+                note: `${targetObj.Sözcük.trim()} = ${correctSyn}`
             };
         });
     }
 
-    // Sürekli Test 4: Tanım Testi (12 soru)
+    // Sürekli Test 4: Tanım Testi (Tanım SORUDA, şıklarda sadece aynı türdeki kelimeler!)
     if (node.type === 'definition_only') {
-        const validMeaning = allWords.filter(w => w.Sözcük && w.Açıklama && w.Açıklama.trim().length > 5);
+        const validMeaning = validWords.filter(w => w.Açıklama && w.Açıklama.trim().length > 5);
         if (validMeaning.length < 4) return [];
-        return sampleWithRepeats(validMeaning, QUESTIONS_PER_ROUND).map(target => {
-            const distractors = shuffleArr(validMeaning.filter(w => w.Sözcük !== target.Sözcük)).slice(0, 3);
-            const opts = shuffleArr([target, ...distractors]).map(w => ({
-                label: shortMeaning(w.Açıklama, 56),
-                val: w.Sözcük
+        return sampleWithRepeats(validMeaning, QUESTIONS_PER_ROUND).map(targetObj => {
+            const targetWord = targetObj.Sözcük.trim();
+            const distractors = pickSameTypeDistractors(targetObj, validMeaning, 3).map(w => w.Sözcük.trim());
+            const opts = shuffleArr([targetWord, ...distractors]).map(w => ({
+                label: w,
+                val: w
             }));
             return {
-                q: 'Bu kelimenin tanımı hangisidir?',
-                dirLabel: 'Tanım',
+                q: 'Bu tanım hangi kelimeye aittir?',
+                dirLabel: targetObj.Tür ? targetObj.Tür.trim() : 'Tanım',
                 promptTheme: 'neutral',
                 optTheme: 'neutral',
-                prompt: target.Sözcük,
+                isLongPrompt: true,
+                prompt: targetObj.Açıklama.trim(),
                 opts,
-                ans: target.Sözcük,
-                note: `${target.Sözcük}: ${shortMeaning(target.Açıklama, 90)}`
+                ans: targetWord,
+                note: `${targetWord}: ${targetObj.Açıklama.trim()}`
             };
         });
     }
@@ -1286,6 +1306,9 @@ function renderOrumQuestion() {
 
     const pTheme = themeClasses(q.promptTheme);
     const oTheme = themeClasses(q.optTheme);
+    const promptTextClass = q.isLongPrompt
+        ? 'text-lg sm:text-xl font-semibold leading-relaxed text-foreground-light dark:text-foreground-dark'
+        : 'text-4xl sm:text-5xl font-bold break-words';
 
     const body = document.getElementById('orum-quiz-body');
     body.innerHTML = `
@@ -1295,7 +1318,7 @@ function renderOrumQuestion() {
         </div>
         <div class="border-2 rounded-2xl p-6 sm:p-8 text-center shadow-sm flex flex-col items-center gap-3 ${pTheme.box}">
             <span class="px-3 py-1 rounded-full text-xs font-bold tracking-wide ${pTheme.badge}">${q.dirLabel}</span>
-            <span class="text-4xl sm:text-5xl font-bold break-words">${q.prompt}</span>
+            <span class="${promptTextClass}">${q.prompt}</span>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             ${q.opts.map(o => `
