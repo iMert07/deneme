@@ -44,8 +44,6 @@ function normalizeCircumflex(str) {
 }
 
 // ==================== ULUSLARARASI LATİN TABLOSU ====================
-// Orum karakteri -> Latin:
-// A, B, Π=B, C, D, E, F, G, H, Ͱ=I, Ь=I, J, K, L, M, N, Ω=O, P, Q, Ρ=P, R=R, S, T, U, V, Ш=W, Σ=W, Ψ=X, Γ=X, Υ=Y, Z
 const GREEK_TO_INTL_MAP = {
     'Α': 'A', 'Β': 'B', 'Π': 'B', 'C': 'C', 'D': 'D',
     'Ε': 'E', 'F': 'F', 'G': 'G', 'Η': 'H', 'Ͱ': 'I',
@@ -55,7 +53,6 @@ const GREEK_TO_INTL_MAP = {
     'Ψ': 'X', 'Γ': 'X', 'Υ': 'Y', 'R': 'R', 'Ζ': 'Z'
 };
 
-// Türkçe Latin -> Orum üzerinden Uluslararası Latin
 const ORUM_LATINIZATION_MAP = {};
 Object.keys(latinToGreekMap).forEach(ch => {
     const up = ch.toLocaleUpperCase('tr-TR');
@@ -140,6 +137,48 @@ const translations = {
         'feedback_contact_placeholder': 'İsteğe bağlı'
     } 
 };
+
+// ==================== ANA SAYFA DÜZENİ (KELİME SAYISI -> ÖĞRENME KARTI -> KEŞFET) ====================
+function setupHomeLayout() {
+    const statsCard = document.getElementById('stats-card');
+    const randomCard = document.getElementById('random-word-card');
+    if (!statsCard || !randomCard || !randomCard.parentElement) return;
+
+    const parent = randomCard.parentElement;
+
+    // Kelime sayısını Keşfet'in üstüne taşı
+    parent.insertBefore(statsCard, randomCard);
+
+    // Mavi "Eğlenerek Öğren" kutusunu oluştur ve Kelime Sayısı ile Keşfet arasına koy
+    let banner = document.getElementById('home-learn-banner');
+    if (!banner) {
+        banner = document.createElement('button');
+        banner.type = 'button';
+        banner.id = 'home-learn-banner';
+        banner.className = 'w-full text-left bg-[#1294d4] hover:bg-[#0f85bf] text-white rounded-2xl p-5 sm:p-6 shadow-md border-b-4 border-[#0d73a8] transition-all cursor-pointer my-4 flex items-center justify-between gap-4';
+        banner.onclick = () => showLearnPage();
+        statsCard.after(banner);
+    }
+    updateHomeLearnBanner();
+}
+
+function updateHomeLearnBanner() {
+    const banner = document.getElementById('home-learn-banner');
+    if (!banner) return;
+    const conv = (t) => isGreek ? convertToGreek(t) : t;
+    const ptsText = `${learnState.points} Puan`;
+
+    banner.innerHTML = `
+        <div class="space-y-1">
+            <div class="text-[11px] font-bold uppercase tracking-wider opacity-90">${conv('ORUM DİLİ ÖĞRENME YOLU')}</div>
+            <div class="text-2xl sm:text-3xl font-bold leading-tight">${conv('Eğlenerek Öğren')}</div>
+            <div class="text-xs sm:text-sm opacity-90">${conv('Özel Orum harflerini ve sözlükteki kelimeleri düğümlere tıklayarak keşfet.')}</div>
+        </div>
+        <div class="shrink-0 bg-white/15 border border-white/30 px-4 py-2 rounded-xl font-bold text-sm sm:text-base whitespace-nowrap">
+            ${conv(ptsText)}
+        </div>
+    `;
+}
 
 // ==================== ÜST MENÜYÜ DÜZENLE ====================
 function customizeHeaderNav() {
@@ -305,6 +344,7 @@ function initButtons() {
         updateText(isGreek ? 'gr' : 'tr');
         calculateStats(); 
         renderRandomWord(false);
+        updateHomeLearnBanner();
 
         const resultDiv = document.getElementById('result');
         if (lastSelectedWord && resultDiv && resultDiv.innerHTML.trim() !== "") {
@@ -426,6 +466,7 @@ function selectWord(wordData, pText, forceNoHistory = false, subText = null, fro
         hideAllSections();
     } else {
         document.getElementById('welcome-box')?.classList.add('hidden');
+        document.getElementById('home-learn-banner')?.classList.add('hidden');
         document.getElementById('random-word-card')?.classList.add('hidden');
         document.getElementById('stats-card')?.classList.add('hidden');
         document.getElementById('learn-section')?.classList.add('hidden');
@@ -442,7 +483,7 @@ function hideAllSections() {
     activeTypeFilter = null;
     activeTypeTitle = null;
     currentSelectedLetter = null;
-    ['welcome-box', 'random-word-card', 'stats-card', 'alphabet-section', 'stats-section', 'ety-section', 'length-section', 'learn-section'].forEach(id => {
+    ['welcome-box', 'home-learn-banner', 'random-word-card', 'stats-card', 'alphabet-section', 'stats-section', 'ety-section', 'length-section', 'learn-section'].forEach(id => {
         document.getElementById(id)?.classList.add('hidden');
     });
     const res = document.getElementById('result');
@@ -452,10 +493,13 @@ function hideAllSections() {
 function showPage(pageId, fromHash = false) {
     hideAllSections();
     if (pageId === 'home') {
-        document.getElementById('welcome-box').classList.remove('hidden');
-        document.getElementById('random-word-card').classList.remove('hidden');
-        document.getElementById('stats-card').classList.remove('hidden');
+        setupHomeLayout();
+        document.getElementById('welcome-box')?.classList.remove('hidden');
+        document.getElementById('stats-card')?.classList.remove('hidden');
+        document.getElementById('home-learn-banner')?.classList.remove('hidden');
+        document.getElementById('random-word-card')?.classList.remove('hidden');
         document.getElementById('searchInput').value = '';
+        updateHomeLearnBanner();
         renderRandomWord(false);
         if (!fromHash) setRoute('');
     }
@@ -522,7 +566,6 @@ function getWordLengthCount(word) {
     return countable.replace(/\s/g, '').length;
 }
 
-// Türkçe ünlüleri (şapkalı ünlüler dahil) sayarak hece sayısı hesapla (tire öncesi)
 function getSyllableCount(word) {
     const countable = getCountableText(word);
     if (!countable) return 0;
@@ -613,7 +656,7 @@ function showLengthWordList(targetLength, page = 0, fromHash = false, mode = 'ha
     activeTypeTitle = null;
     currentSelectedLetter = null;
 
-    ['welcome-box', 'random-word-card', 'stats-card', 'stats-section', 'ety-section', 'length-section', 'learn-section'].forEach(id => {
+    ['welcome-box', 'home-learn-banner', 'random-word-card', 'stats-card', 'stats-section', 'ety-section', 'length-section', 'learn-section'].forEach(id => {
         document.getElementById(id)?.classList.add('hidden');
     });
     const res = document.getElementById('result');
@@ -680,7 +723,7 @@ function showTypeWordList(targetType, titleName, page = 0, fromHash = false) {
     activeLengthFilter = null;
     currentSelectedLetter = null;
 
-    ['welcome-box', 'random-word-card', 'stats-card', 'stats-section', 'ety-section', 'length-section', 'learn-section'].forEach(id => {
+    ['welcome-box', 'home-learn-banner', 'random-word-card', 'stats-card', 'stats-section', 'ety-section', 'length-section', 'learn-section'].forEach(id => {
         document.getElementById(id)?.classList.add('hidden');
     });
     const res = document.getElementById('result');
@@ -819,7 +862,7 @@ function showEtymologyWordList(originName, page = 0, fromHash = false) {
     activeTypeTitle = null;
     currentSelectedLetter = null;
 
-    ['welcome-box', 'random-word-card', 'stats-card', 'stats-section', 'ety-section', 'length-section', 'learn-section'].forEach(id => {
+    ['welcome-box', 'home-learn-banner', 'random-word-card', 'stats-card', 'stats-section', 'ety-section', 'length-section', 'learn-section'].forEach(id => {
         document.getElementById(id)?.classList.add('hidden');
     });
     const res = document.getElementById('result');
@@ -1092,7 +1135,6 @@ function getPointsForNode(node, heartsLeft) {
     if (node.type === 'definition_only') {
         return [48, 54, 60][h - 1];
     }
-    // Orum (letters_orum, mixed_orum_threshold, orum_words)
     return h;
 }
 
@@ -1173,7 +1215,19 @@ function isTestsUnlocked() {
 
 function showLearnPage(fromHash = false) {
     hideAllSections();
-    document.getElementById('learn-section')?.classList.remove('hidden');
+    const learnSec = document.getElementById('learn-section');
+    if (learnSec) {
+        learnSec.classList.remove('hidden');
+
+        // Öğrenme sayfasındaki mavi "Eğlenerek Öğren" başlık kutusunu kaldır/gizle
+        learnSec.querySelectorAll('div').forEach(el => {
+            if (el.querySelector('#orum-path-container')) return;
+            const txt = (el.textContent || '');
+            if (txt.includes('ORUM DİLİ ÖĞRENME YOLU') && txt.includes('Eğlenerek Öğren')) {
+                el.classList.add('hidden');
+            }
+        });
+    }
 
     document.getElementById('alphabet-guide-panel')?.classList.add('hidden');
     document.querySelectorAll('#learn-section button').forEach(btn => {
@@ -1201,6 +1255,11 @@ function syncLearnUI() {
             parent.innerHTML = `<span id="learn-xp">${learnState.points}</span> Puan`;
         }
     }
+    const barPts = document.getElementById('learn-page-points-badge');
+    if (barPts) {
+        barPts.textContent = `${learnState.points} Puan`;
+    }
+    updateHomeLearnBanner();
 }
 
 function renderEndlessTestsBar() {
@@ -1217,11 +1276,14 @@ function renderEndlessTestsBar() {
 
     const unlocked = isTestsUnlocked();
     bar.innerHTML = `
-        <div class="flex items-center justify-between mb-2">
-            <h3 class="text-sm font-bold uppercase tracking-wider text-primary">Sürekli Yapılabilir Testler</h3>
-            <span class="text-xs font-bold ${unlocked ? 'text-green-600' : 'text-muted-light dark:text-muted-dark'}">
-                ${unlocked ? 'Açık' : 'Kilitli'}
-            </span>
+        <div class="flex items-center justify-between mb-2 gap-2">
+            <div class="flex items-center gap-2">
+                <h3 class="text-sm font-bold uppercase tracking-wider text-primary">Sürekli Yapılabilir Testler</h3>
+                <span class="text-xs font-bold ${unlocked ? 'text-green-600' : 'text-muted-light dark:text-muted-dark'}">
+                    (${unlocked ? 'Açık' : 'Kilitli'})
+                </span>
+            </div>
+            <span id="learn-page-points-badge" class="px-3 py-1 rounded-full bg-primary/15 text-primary font-bold text-xs whitespace-nowrap">${learnState.points} Puan</span>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
             ${ENDLESS_TESTS.map(t => `
@@ -1526,7 +1588,6 @@ function generateQuestionsForNode(node) {
             const synList = targetObj['Eş Anlamlılar'].split(',').map(s => s.trim()).filter(Boolean);
             const correctSyn = synList[Math.floor(Math.random() * synList.length)];
             const usedLabels = new Set([normalizeString(correctSyn)]);
-            // Doğru cevabın tüm eş anlamlılarını da çeldirici havuzundan çıkar
             synList.forEach(s => usedLabels.add(normalizeString(s)));
 
             const candidates = pickSameTypeDistractors(targetObj, validSyn, 30);
@@ -1701,7 +1762,6 @@ function triggerOrumQuizAction() {
         if (isCorrect) {
             footer.className = 'border-t border-green-500 bg-green-500/15 px-4 sm:px-8 py-4 text-green-700 dark:text-green-300';
             fTitle.textContent = 'Doğru!';
-            // Sadece harf sorularında renkli açıklama göster, diğerlerinde tekrarlama
             fSub.innerHTML = q.isLetter && q.noteHtml ? q.noteHtml : '';
             btn.textContent = 'Devam Et';
         } else {
@@ -1787,6 +1847,7 @@ async function fetchWords() {
         const res = await fetch(url); 
         allWords = await res.json(); 
         customizeHeaderNav();
+        setupHomeLayout();
         initButtons(); 
         setupSearch(); 
         calculateStats(); 
