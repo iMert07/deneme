@@ -34,12 +34,12 @@ function normalizeCircumflex(str) {
 
 // ==================== ULUSLARARASI LATİN TABLOSU ====================
 // Orum karakteri -> Latin:
-// A, B, Π=B, C, D, E, F, G, H, Ͱ=I, Ь=I, J, K, L, M, N, Ω=O, P, Q, R, S, T, U, V, Ш=W, Σ=W, Ψ=X, Γ=X, Y, Z
+// A, B, Π=B, C, D, E, F, G, H, Ͱ=I, Ь=I, J, K, L, M, N, Ω=O, P, Q, Ρ=P, R=R, S, T, U, V, Ш=W, Σ=W, Ψ=X, Γ=X, Υ=Y, Z
 const GREEK_TO_INTL_MAP = {
     'Α': 'A', 'Β': 'B', 'Π': 'B', 'C': 'C', 'D': 'D',
     'Ε': 'E', 'F': 'F', 'G': 'G', 'Η': 'H', 'Ͱ': 'I',
     'Ь': 'I', 'J': 'J', 'Κ': 'K', 'L': 'L', 'Μ': 'M',
-    'Ν': 'N', 'Ω': 'O', 'Q': 'Q', 'Ρ': 'R', 'S': 'S',
+    'Ν': 'N', 'Ω': 'O', 'Q': 'Q', 'Ρ': 'P', 'S': 'S',
     'Τ': 'T', 'U': 'U', 'V': 'V', 'Ш': 'W', 'Σ': 'W',
     'Ψ': 'X', 'Γ': 'X', 'Υ': 'Y', 'R': 'R', 'Ζ': 'Z'
 };
@@ -794,7 +794,7 @@ function updateText(lang) {
 function toggleMobileMenu() { document.getElementById('mobile-menu').classList.toggle('hidden'); }
 
 // ==================== ORUM DİLİ ÖĞRENME OYUNU ====================
-const ORUM_GAME_KEY = 'orum_learn_v7_state';
+const ORUM_GAME_KEY = 'orum_learn_v8_state';
 const QUESTIONS_PER_ROUND = 12;
 
 let learnState = JSON.parse(localStorage.getItem(ORUM_GAME_KEY)) || {
