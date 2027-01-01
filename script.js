@@ -51,7 +51,7 @@ const translations = {
     } 
 };
 
-// ==================== URL YÖNLENDİRİCİ (EK DOSYA GEREKTİRMEZ) ====================
+// ==================== URL YÖNLENDİRİCİ (SAYFA NUMARASI DESTEKLİ) ====================
 function setRoute(hash) {
     if (isNavigatingFromHash) return;
     const targetHash = hash === '' ? '' : (hash.startsWith('#') ? hash : '#' + hash);
@@ -70,6 +70,7 @@ function handleRouteChange() {
     isNavigatingFromHash = true;
     const rawHash = window.location.hash.replace(/^#/, '');
     const hash = decodeURIComponent(rawHash);
+    const parts = hash.split('/');
 
     if (!hash || hash === 'ana-sayfa') {
         showPage('home', true);
@@ -79,18 +80,31 @@ function handleRouteChange() {
         showStatsPage(true);
     } else if (hash === 'koken-dagilimi') {
         showEtyPage(true);
-    } else if (hash === 'fiiller') {
-        showTypeWordList('Fiil', 'Fiiller', 0, true);
-    } else if (hash === 'canlilar') {
-        showTypeWordList('Canlı', 'Canlılar', 0, true);
-    } else if (hash === 'renkler') {
-        showTypeWordList('Renk', 'Renkler', 0, true);
-    } else if (hash === 'elementler') {
-        showTypeWordList('Element', 'Elementler', 0, true);
-    } else if (hash.startsWith('harf/')) {
-        showKelimelerPage(hash.split('/')[1] || 'A', true);
-    } else if (hash.startsWith('koken/')) {
-        showEtymologyWordList(hash.replace('koken/', ''), 0, true);
+    } else if (parts[0] === 'fiiller') {
+        const page = parts[1] ? Math.max(0, parseInt(parts[1], 10) - 1) : 0;
+        showTypeWordList('Fiil', 'Fiiller', page, true);
+    } else if (parts[0] === 'canlilar') {
+        const page = parts[1] ? Math.max(0, parseInt(parts[1], 10) - 1) : 0;
+        showTypeWordList('Canlı', 'Canlılar', page, true);
+    } else if (parts[0] === 'renkler') {
+        const page = parts[1] ? Math.max(0, parseInt(parts[1], 10) - 1) : 0;
+        showTypeWordList('Renk', 'Renkler', page, true);
+    } else if (parts[0] === 'elementler') {
+        const page = parts[1] ? Math.max(0, parseInt(parts[1], 10) - 1) : 0;
+        showTypeWordList('Element', 'Elementler', page, true);
+    } else if (parts[0] === 'harf') {
+        const letter = parts[1] || 'A';
+        const page = parts[2] ? Math.max(0, parseInt(parts[2], 10) - 1) : 0;
+        showKelimelerPage(letter, page, true);
+    } else if (parts[0] === 'koken') {
+        let originParts = parts.slice(1);
+        let page = 0;
+        // Son parça sayıysa sayfa numarası olarak ayır
+        if (originParts.length > 1 && /^\d+$/.test(originParts[originParts.length - 1])) {
+            page = Math.max(0, parseInt(originParts.pop(), 10) - 1);
+        }
+        const originName = originParts.join('/');
+        showEtymologyWordList(originName, page, true);
     } else {
         // Diğer her şeyi doğrudan kelime olarak ara (#su, #agac vb.)
         const found = allWords.find(w => normalizeString(w.Sözcük) === normalizeString(hash));
@@ -290,14 +304,17 @@ function showPage(pageId, fromHash = false) {
     }
 }
 
-function showKelimelerPage(letter = "A", fromHash = false) { 
+function showKelimelerPage(letter = "A", page = 0, fromHash = false) { 
     hideAllSections(); 
     document.getElementById('alphabet-section').classList.remove('hidden'); 
     currentSelectedLetter = letter; 
-    currentLetterPage = 0;
+    currentLetterPage = page;
     renderAlphabet(); 
-    showLetterResults(letter, 0); 
-    if (!fromHash) setRoute('harf/' + encodeURIComponent(letter));
+    showLetterResults(letter, page); 
+    if (!fromHash) {
+        const pageSuffix = page > 0 ? '/' + (page + 1) : '';
+        setRoute('harf/' + encodeURIComponent(letter) + pageSuffix);
+    }
 }
 
 function showStatsPage(fromHash = false) { 
@@ -369,7 +386,7 @@ function showTypeWordList(targetType, titleName, page = 0, fromHash = false) {
             const pBtn = document.createElement('button'); 
             pBtn.className = `w-10 h-10 flex items-center justify-center rounded font-bold transition-all select-none ${i === page ? 'bg-primary text-white' : 'bg-subtle-light/50 dark:bg-subtle-dark hover:bg-primary/20'}`;
             pBtn.innerText = i + 1; 
-            pBtn.onclick = () => { showTypeWordList(targetType, titleName, i, true); };
+            pBtn.onclick = () => { showTypeWordList(targetType, titleName, i); };
             pagDiv.appendChild(pBtn);
         }
     }
@@ -380,7 +397,11 @@ function showTypeWordList(targetType, titleName, page = 0, fromHash = false) {
         'Renk': 'renkler',
         'Element': 'elementler'
     };
-    if (!fromHash) setRoute(slugMap[targetType] || targetType.toLowerCase());
+    if (!fromHash) {
+        const baseSlug = slugMap[targetType] || targetType.toLowerCase();
+        const pageSuffix = page > 0 ? '/' + (page + 1) : '';
+        setRoute(baseSlug + pageSuffix);
+    }
 }
 
 function showResult(word) {
@@ -510,12 +531,15 @@ function showEtymologyWordList(originName, page = 0, fromHash = false) {
             const pBtn = document.createElement('button'); 
             pBtn.className = `w-10 h-10 flex items-center justify-center rounded font-bold transition-all select-none ${i === page ? 'bg-primary text-white' : 'bg-subtle-light/50 dark:bg-subtle-dark hover:bg-primary/20'}`;
             pBtn.innerText = i + 1; 
-            pBtn.onclick = () => { showEtymologyWordList(originName, i, true); };
+            pBtn.onclick = () => { showEtymologyWordList(originName, i); };
             pagDiv.appendChild(pBtn);
         }
     }
 
-    if (!fromHash) setRoute('koken/' + encodeURIComponent(originName));
+    if (!fromHash) {
+        const pageSuffix = page > 0 ? '/' + (page + 1) : '';
+        setRoute('koken/' + encodeURIComponent(originName) + pageSuffix);
+    }
 }
 
 function setEtySort(key) { etySortConfig.key = key; renderEtymologyStats(); }
@@ -558,7 +582,7 @@ function renderAlphabetStats() {
     statsData.forEach(item => {
         const box = document.createElement('div'); 
         box.className = "bg-subtle-light dark:bg-subtle-dark rounded-xl border border-subtle-light dark:border-subtle-dark overflow-hidden shadow-sm select-none hover:border-primary transition-all flex flex-col h-full cursor-pointer group";
-        box.onclick = () => showKelimelerPage(item.harf);
+        box.onclick = () => showKelimelerPage(item.harf, 0);
         box.innerHTML = `<div class="bg-primary group-hover:opacity-90 text-white text-center py-2 font-bold text-xl transition-opacity">${isGreek ? convertToGreek(item.harf) : item.harf}</div><div class="flex divide-x divide-subtle-light dark:divide-subtle-dark text-center"><div class="flex-1 py-3 leading-tight"><p class="text-[10px] opacity-50 uppercase font-bold mb-1">${t_basta}</p><p class="text-lg font-bold text-primary">${item.başta}</p><p class="text-[11px] opacity-70 mt-0.5">%${item.baştaPct}</p></div><div class="flex-1 py-3 leading-tight"><p class="text-[10px] opacity-50 uppercase font-bold mb-1">${t_toplam}</p><p class="text-lg font-bold">${item.toplam}</p><p class="text-[11px] opacity-70 mt-0.5">%${item.toplamPct}</p></div></div>`;
         container.appendChild(box);
     });
@@ -604,7 +628,12 @@ function showLetterResults(harf, page, showAll = false) {
         if (!showAll && filtered.length > PAGE_SIZE) {
             for (let i = 0; i < Math.ceil(filtered.length / PAGE_SIZE); i++) {
                 const pBtn = document.createElement('button'); pBtn.className = `w-10 h-10 flex items-center justify-center rounded font-bold transition-all select-none ${i === page ? 'bg-primary text-white' : 'bg-subtle-light/50 dark:bg-subtle-dark hover:bg-primary/20'}`;
-                pBtn.innerText = i + 1; pBtn.onclick = () => { showLetterResults(harf, i); };
+                pBtn.innerText = i + 1; 
+                pBtn.onclick = () => { 
+                    const pageSuffix = i > 0 ? '/' + (i + 1) : '';
+                    setRoute('harf/' + encodeURIComponent(harf) + pageSuffix);
+                    showLetterResults(harf, i); 
+                };
                 pagDiv.appendChild(pBtn);
             }
         }
