@@ -51,12 +51,16 @@ const translations = {
     } 
 };
 
-// ==================== URL YÖNLENDİRİCİ (HASH ROUTING) ====================
+// ==================== URL YÖNLENDİRİCİ (EK DOSYA GEREKTİRMEZ) ====================
 function setRoute(hash) {
     if (isNavigatingFromHash) return;
-    const targetHash = hash.startsWith('#') ? hash : '#' + hash;
+    const targetHash = hash === '' ? '' : (hash.startsWith('#') ? hash : '#' + hash);
     if (window.location.hash !== targetHash) {
-        window.location.hash = targetHash;
+        if (targetHash === '') {
+            window.history.pushState('', document.title, window.location.pathname + window.location.search);
+        } else {
+            window.location.hash = targetHash;
+        }
     }
 }
 
@@ -75,32 +79,26 @@ function handleRouteChange() {
         showStatsPage(true);
     } else if (hash === 'koken-dagilimi') {
         showEtyPage(true);
-    } else if (hash.startsWith('tur/')) {
-        const typeKey = hash.split('/')[1];
-        const map = {
-            'Fiil': 'Fiiller',
-            'Canlı': 'Canlılar',
-            'Renk': 'Renkler',
-            'Element': 'Elementler'
-        };
-        if (map[typeKey]) showTypeWordList(typeKey, map[typeKey], 0, true);
-        else showPage('home', true);
+    } else if (hash === 'fiiller') {
+        showTypeWordList('Fiil', 'Fiiller', 0, true);
+    } else if (hash === 'canlilar') {
+        showTypeWordList('Canlı', 'Canlılar', 0, true);
+    } else if (hash === 'renkler') {
+        showTypeWordList('Renk', 'Renkler', 0, true);
+    } else if (hash === 'elementler') {
+        showTypeWordList('Element', 'Elementler', 0, true);
     } else if (hash.startsWith('harf/')) {
-        const letter = hash.split('/')[1];
-        showKelimelerPage(letter || 'A', true);
+        showKelimelerPage(hash.split('/')[1] || 'A', true);
     } else if (hash.startsWith('koken/')) {
-        const origin = hash.replace('koken/', '');
-        showEtymologyWordList(origin, 0, true);
-    } else if (hash.startsWith('kelime/')) {
-        const wordName = hash.replace('kelime/', '');
-        const found = allWords.find(w => normalizeString(w.Sözcük) === normalizeString(wordName));
+        showEtymologyWordList(hash.replace('koken/', ''), 0, true);
+    } else {
+        // Diğer her şeyi doğrudan kelime olarak ara (#su, #agac vb.)
+        const found = allWords.find(w => normalizeString(w.Sözcük) === normalizeString(hash));
         if (found) {
             selectWord(found, found.Sözcük, true, null, true, true);
         } else {
             showPage('home', true);
         }
-    } else {
-        showPage('home', true);
     }
 
     isNavigatingFromHash = false;
@@ -264,7 +262,7 @@ function selectWord(wordData, pText, forceNoHistory = false, subText = null, fro
         document.getElementById('learn-section')?.classList.add('hidden');
     }
     showResult(wordData); 
-    if (!fromHash) setRoute('kelime/' + encodeURIComponent(wordData.Sözcük));
+    if (!fromHash) setRoute(encodeURIComponent(wordData.Sözcük));
     setTimeout(() => { document.getElementById('result')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 100); 
 }
 
@@ -288,7 +286,7 @@ function showPage(pageId, fromHash = false) {
         document.getElementById('stats-card').classList.remove('hidden');
         document.getElementById('searchInput').value = '';
         renderRandomWord(false);
-        if (!fromHash) setRoute('ana-sayfa');
+        if (!fromHash) setRoute('');
     }
 }
 
@@ -376,7 +374,13 @@ function showTypeWordList(targetType, titleName, page = 0, fromHash = false) {
         }
     }
 
-    if (!fromHash) setRoute('tur/' + encodeURIComponent(targetType));
+    const slugMap = {
+        'Fiil': 'fiiller',
+        'Canlı': 'canlilar',
+        'Renk': 'renkler',
+        'Element': 'elementler'
+    };
+    if (!fromHash) setRoute(slugMap[targetType] || targetType.toLowerCase());
 }
 
 function showResult(word) {
