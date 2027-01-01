@@ -67,9 +67,9 @@ function tightenGlobalSpacing() {
         const el = document.getElementById(id);
         if (!el) return;
         el.classList.remove('mt-8', 'mt-10', 'mt-12', 'mb-8', 'mb-10', 'mb-12', 'my-8', 'my-10', 'my-12', 'pt-8', 'pt-10', 'pt-12');
-        el.style.marginTop = id === 'welcome-box' ? '0.5rem' : '0.75rem';
+        el.style.marginTop = id === 'welcome-box' ? '0.5rem' : (id === 'learn-section' ? '0px' : '0.75rem');
         if (id === 'learn-section') {
-            el.style.paddingTop = '0.25rem';
+            el.style.paddingTop = '0px';
         }
     });
 }
@@ -1254,10 +1254,19 @@ function showLearnPage(fromHash = false) {
     const learnSec = document.getElementById('learn-section');
     if (learnSec) {
         learnSec.classList.remove('hidden');
+        // #learn-section'un kendi üst boşluğunu ve iç boşluklarını sıfırla
+        learnSec.classList.remove('mt-8', 'mt-6', 'mt-4', 'pt-8', 'pt-6', 'pt-4', 'space-y-8', 'space-y-6', 'space-y-4');
+        learnSec.style.marginTop = '0px';
+        learnSec.style.paddingTop = '0px';
 
         learnSec.querySelectorAll('div').forEach(el => {
             if (el.id === 'orum-endless-tests-bar' || el.id === 'orum-path-container') return;
-            if (el.querySelector('#orum-path-container') || el.querySelector('#orum-endless-tests-bar')) return;
+            if (el.querySelector('#orum-path-container') || el.querySelector('#orum-endless-tests-bar')) {
+                el.classList.remove('mt-8', 'mt-6', 'mt-4', 'pt-8', 'pt-6', 'pt-4', 'space-y-8', 'space-y-6', 'space-y-4');
+                el.style.marginTop = '0px';
+                el.style.paddingTop = '0px';
+                return;
+            }
             const txt = (el.textContent || '').toLocaleLowerCase('tr-TR');
             if (txt.includes('eğlenerek öğren') && txt.includes('düğümlere tıklayarak')) {
                 el.style.display = 'none';
@@ -1278,6 +1287,11 @@ function showLearnPage(fromHash = false) {
 
     syncLearnUI();
     renderEndlessTestsBar();
+    const bar = document.getElementById('orum-endless-tests-bar');
+    if (bar) {
+        bar.style.marginTop = '0px';
+        bar.style.paddingTop = '0px';
+    }
     renderOrumPath();
     if (!fromHash) setRoute('ogren');
 }
