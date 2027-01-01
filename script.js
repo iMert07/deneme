@@ -210,13 +210,15 @@ function handleRouteChange() {
     } else if (parts[0] === 'uzunluk') {
         if (parts[1] === 'harf' || parts[1] === 'hece') {
             const mode = parts[1];
-            const len = parseInt(parts[2], 10) || 1;
+            const len = parseInt(parts[2], 10);
+            const targetLen = isNaN(len) ? 0 : len;
             const page = parts[3] ? Math.max(0, parseInt(parts[3], 10) - 1) : 0;
-            showLengthWordList(len, page, true, mode);
+            showLengthWordList(targetLen, page, true, mode);
         } else {
-            const len = parseInt(parts[1], 10) || 1;
+            const len = parseInt(parts[1], 10);
+            const targetLen = isNaN(len) ? 1 : len;
             const page = parts[2] ? Math.max(0, parseInt(parts[2], 10) - 1) : 0;
-            showLengthWordList(len, page, true, 'harf');
+            showLengthWordList(targetLen, page, true, 'harf');
         }
     } else if (parts[0] === 'fiiller') {
         const page = parts[1] ? Math.max(0, parseInt(parts[1], 10) - 1) : 0;
@@ -495,6 +497,11 @@ function showLengthPage(fromHash = false) {
     if (!fromHash) setRoute('uzunluk-dagilimi');
 }
 
+function isLetterTypeEntry(wordObj) {
+    if (!wordObj || !wordObj.Tür) return false;
+    return normalizeString(wordObj.Tür.trim()) === 'harf';
+}
+
 function getWordLengthCount(word) {
     if (!word) return 0;
     return word.replace(/\s/g, '').length;
@@ -508,7 +515,11 @@ function getSyllableCount(word) {
     return matches ? matches.length : 0;
 }
 
-function getMetricValue(word, mode) {
+function getMetricValue(wordObj, mode) {
+    if (isLetterTypeEntry(wordObj)) {
+        return mode === 'hece' ? 0 : 1;
+    }
+    const word = wordObj.Sözcük ? wordObj.Sözcük.trim() : "";
     return mode === 'hece' ? getSyllableCount(word) : getWordLengthCount(word);
 }
 
@@ -522,8 +533,8 @@ function renderLengthStats() {
 
     allWords.forEach(w => {
         if (!w.Sözcük || w.Sözcük.trim() === "") return;
-        const val = getMetricValue(w.Sözcük.trim(), mode);
-        if (val > 0) {
+        const val = getMetricValue(w, mode);
+        if (val >= 0) {
             totalEntries++;
             lenMap[val] = (lenMap[val] || 0) + 1;
         }
@@ -610,7 +621,7 @@ function showLengthWordList(targetLength, page = 0, fromHash = false, mode = 'ha
 
     const filtered = allWords.filter(w => {
         if (!w.Sözcük || w.Sözcük.trim() === "") return false;
-        return getMetricValue(w.Sözcük.trim(), mode) === targetLength;
+        return getMetricValue(w, mode) === targetLength;
     }).sort((a, b) => a.Sözcük.localeCompare(b.Sözcük, 'tr'));
 
     const start = page * PAGE_SIZE;
@@ -1077,26 +1088,26 @@ function findLessonKeyForLetter(lat, groupOffset) {
 }
 
 const ORUM_PATH_NODES = [
-    { key: '1', step: 1, icon: 'Ͱ', label: `1. ${groupToOrumLabel(MEB_GROUPS[0])}`, title: `1. Grup (Orum): ${groupToOrumLabel(MEB_GROUPS[0])}`, points: 20, offset: '-translate-x-4 sm:-translate-x-8', type: 'letters_orum', letters: MEB_GROUPS[0] },
-    { key: '2', step: 2, icon: 'Q', label: `2. ${groupToOrumLabel(MEB_GROUPS[1])}`, title: `2. Grup (Orum): ${groupToOrumLabel(MEB_GROUPS[1])}`, points: 20, offset: 'translate-x-6 sm:translate-x-10', type: 'letters_orum', letters: MEB_GROUPS[1] },
-    { key: '3', step: 3, icon: 'Ω', label: `3. ${groupToOrumLabel(MEB_GROUPS[2])}`, title: `3. Grup (Orum): ${groupToOrumLabel(MEB_GROUPS[2])}`, points: 25, offset: '-translate-x-4 sm:-translate-x-8', type: 'letters_orum', letters: MEB_GROUPS[2] },
-    { key: '4', step: 4, icon: 'Ш', label: `4. ${groupToOrumLabel(MEB_GROUPS[3])}`, title: `4. Grup (Orum): ${groupToOrumLabel(MEB_GROUPS[3])}`, points: 25, offset: 'translate-x-6 sm:translate-x-10', type: 'letters_orum', letters: MEB_GROUPS[3] },
-    { key: '5', step: 5, icon: 'Γ', label: `5. ${groupToOrumLabel(MEB_GROUPS[4])}`, title: `5. Grup (Orum): ${groupToOrumLabel(MEB_GROUPS[4])}`, points: 30, offset: '-translate-x-2 sm:-translate-x-4', type: 'letters_orum', letters: MEB_GROUPS[4] },
-    { key: '6', step: 6, icon: '★', label: '6. Karışık Orum', title: '6. Ders: Karışık Orum', points: 60, offset: 'translate-x-0', type: 'mixed_orum_threshold', alwaysOpen: true, prevKeys: ['1','2','3','4','5'], groupOffset: 0 },
+    { key: '1', step: 1, icon: 'Ͱ', label: `1. ${groupToOrumLabel(MEB_GROUPS[0])}`, title: `1. Grup (Orum): ${groupToOrumLabel(MEB_GROUPS[0])}`, offset: '-translate-x-4 sm:-translate-x-8', type: 'letters_orum', letters: MEB_GROUPS[0] },
+    { key: '2', step: 2, icon: 'Q', label: `2. ${groupToOrumLabel(MEB_GROUPS[1])}`, title: `2. Grup (Orum): ${groupToOrumLabel(MEB_GROUPS[1])}`, offset: 'translate-x-6 sm:translate-x-10', type: 'letters_orum', letters: MEB_GROUPS[1] },
+    { key: '3', step: 3, icon: 'Ω', label: `3. ${groupToOrumLabel(MEB_GROUPS[2])}`, title: `3. Grup (Orum): ${groupToOrumLabel(MEB_GROUPS[2])}`, offset: '-translate-x-4 sm:-translate-x-8', type: 'letters_orum', letters: MEB_GROUPS[2] },
+    { key: '4', step: 4, icon: 'Ш', label: `4. ${groupToOrumLabel(MEB_GROUPS[3])}`, title: `4. Grup (Orum): ${groupToOrumLabel(MEB_GROUPS[3])}`, offset: 'translate-x-6 sm:translate-x-10', type: 'letters_orum', letters: MEB_GROUPS[3] },
+    { key: '5', step: 5, icon: 'Γ', label: `5. ${groupToOrumLabel(MEB_GROUPS[4])}`, title: `5. Grup (Orum): ${groupToOrumLabel(MEB_GROUPS[4])}`, offset: '-translate-x-2 sm:-translate-x-4', type: 'letters_orum', letters: MEB_GROUPS[4] },
+    { key: '6', step: 6, icon: '★', label: '6. Karışık Orum', title: '6. Ders: Karışık Orum', offset: 'translate-x-0', type: 'mixed_orum_threshold', alwaysOpen: true, prevKeys: ['1','2','3','4','5'], groupOffset: 0 },
 
-    { key: '7', step: 7, icon: 'E', label: '7. E, L, A, K, İ, N', title: '7. Grup (Latin): E, L, A, K, İ, N', points: 20, offset: '-translate-x-4 sm:-translate-x-8', type: 'letters_latin', letters: MEB_GROUPS[0] },
-    { key: '8', step: 8, icon: 'O', label: '8. O, M, U, T, Ü, Y', title: '8. Grup (Latin): O, M, U, T, Ü, Y', points: 20, offset: 'translate-x-6 sm:translate-x-10', type: 'letters_latin', letters: MEB_GROUPS[1] },
-    { key: '9', step: 9, icon: 'Ö', label: '9. Ö, R, I, D, S, B', title: '9. Grup (Latin): Ö, R, I, D, S, B', points: 25, offset: '-translate-x-4 sm:-translate-x-8', type: 'letters_latin', letters: MEB_GROUPS[2] },
-    { key: '10', step: 10, icon: 'Z', label: '10. Z, Ç, G, Ş, C, P', title: '10. Grup (Latin): Z, Ç, G, Ş, C, P', points: 25, offset: 'translate-x-6 sm:translate-x-10', type: 'letters_latin', letters: MEB_GROUPS[3] },
-    { key: '11', step: 11, icon: 'H', label: '11. H, V, Ğ, F, J, X', title: '11. Grup (Latin): H, V, Ğ, F, J, X', points: 30, offset: '-translate-x-2 sm:-translate-x-4', type: 'letters_latin', letters: MEB_GROUPS[4] },
-    { key: '12', step: 12, icon: '★', label: '12. Karışık Latin', title: '12. Ders: Karışık Latin', points: 60, offset: 'translate-x-0', type: 'mixed_latin_threshold', alwaysOpen: true, prevKeys: ['7','8','9','10','11'], groupOffset: 6 }
+    { key: '7', step: 7, icon: 'E', label: '7. E, L, A, K, İ, N', title: '7. Grup (Latin): E, L, A, K, İ, N', offset: '-translate-x-4 sm:-translate-x-8', type: 'letters_latin', letters: MEB_GROUPS[0] },
+    { key: '8', step: 8, icon: 'O', label: '8. O, M, U, T, Ü, Y', title: '8. Grup (Latin): O, M, U, T, Ü, Y', offset: 'translate-x-6 sm:translate-x-10', type: 'letters_latin', letters: MEB_GROUPS[1] },
+    { key: '9', step: 9, icon: 'Ö', label: '9. Ö, R, I, D, S, B', title: '9. Grup (Latin): Ö, R, I, D, S, B', offset: '-translate-x-4 sm:-translate-x-8', type: 'letters_latin', letters: MEB_GROUPS[2] },
+    { key: '10', step: 10, icon: 'Z', label: '10. Z, Ç, G, Ş, C, P', title: '10. Grup (Latin): Z, Ç, G, Ş, C, P', offset: 'translate-x-6 sm:translate-x-10', type: 'letters_latin', letters: MEB_GROUPS[3] },
+    { key: '11', step: 11, icon: 'H', label: '11. H, V, Ğ, F, J, X', title: '11. Grup (Latin): H, V, Ğ, F, J, X', offset: '-translate-x-2 sm:-translate-x-4', type: 'letters_latin', letters: MEB_GROUPS[4] },
+    { key: '12', step: 12, icon: '★', label: '12. Karışık Latin', title: '12. Ders: Karışık Latin', offset: 'translate-x-0', type: 'mixed_latin_threshold', alwaysOpen: true, prevKeys: ['7','8','9','10','11'], groupOffset: 6 }
 ];
 
 const ENDLESS_TESTS = [
-    { key: 'test_orum', title: 'Orum Testi', desc: 'Türe göre Türkçe ↔ Orum', points: 25, type: 'orum_words', icon: 'Α' },
-    { key: 'test_lat', title: 'Latin Testi', desc: 'Türe göre uluslararası Latin', points: 30, type: 'word_latin', icon: 'W' },
-    { key: 'test_syn', title: 'Eş Anlamlı Testi', desc: 'Aynı türde eş anlamlı seçme', points: 25, type: 'synonym_only', icon: '≡' },
-    { key: 'test_def', title: 'Tanım Testi', desc: 'Tanımdan aynı türde kelime bulma', points: 25, type: 'definition_only', icon: '?' }
+    { key: 'test_orum', title: 'Orum Testi', desc: 'Türe göre Türkçe ↔ Orum', type: 'orum_words', icon: 'Α' },
+    { key: 'test_lat', title: 'Latin Testi', desc: 'Türe göre uluslararası Latin', type: 'word_latin', icon: 'W' },
+    { key: 'test_syn', title: 'Eş Anlamlı Testi', desc: 'Aynı türde eş anlamlı seçme', type: 'synonym_only', icon: '≡' },
+    { key: 'test_def', title: 'Tanım Testi', desc: 'Tanımdan aynı türde kelime bulma', type: 'definition_only', icon: '?' }
 ];
 
 function isTestsUnlocked() {
@@ -1162,7 +1173,7 @@ function renderEndlessTestsBar() {
                 <button type="button" data-test-key="${t.key}" class="orum-endless-btn p-4 rounded-xl border-2 text-left transition-all flex flex-col gap-1 ${unlocked ? 'bg-subtle-light dark:bg-subtle-dark border-subtle-light dark:border-subtle-dark hover:border-primary shadow-sm cursor-pointer' : 'bg-subtle-light/40 dark:bg-subtle-dark/40 border-subtle-light/50 dark:border-subtle-dark/50 opacity-60 cursor-not-allowed'}">
                     <div class="flex items-center justify-between">
                         <span class="w-8 h-8 rounded-lg bg-primary/15 text-primary font-bold flex items-center justify-center text-base">${t.icon}</span>
-                        <span class="text-[11px] font-bold text-primary">+${t.points} Puan</span>
+                        <span class="text-[11px] font-bold text-primary">1–3 Puan</span>
                     </div>
                     <div class="font-bold text-sm mt-1">${t.title}</div>
                     <div class="text-xs opacity-70 leading-snug">${t.desc}</div>
@@ -1664,13 +1675,14 @@ function triggerOrumQuizAction() {
             }
             if (isTestsUnlocked()) learnState.testsUnlocked = true;
 
-            learnState.points += node.points || 20;
+            const earnedPoints = orumQuiz.hearts;
+            learnState.points += earnedPoints;
             saveLearnState();
             syncLearnUI();
             renderEndlessTestsBar();
             renderOrumPath();
             closeOrumQuiz();
-            showNotification(`${node.title} tamamlandı! +${node.points || 20} Puan`, orumQuiz.wrongs === 0 ? '🌟 Hatasız!' : 'Tebrikler!');
+            showNotification(`${node.title} tamamlandı! ${orumQuiz.hearts} canla bitirdiğin için +${earnedPoints} Puan kazandın.`, orumQuiz.wrongs === 0 ? '🌟 Hatasız!' : 'Tebrikler!');
         } else {
             renderOrumQuestion();
         }
