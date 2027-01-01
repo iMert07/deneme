@@ -6,9 +6,13 @@ let currentSelectedLetter = null;
 let currentLetterPage = 0;
 let sortConfig = { key: 'harf', direction: 'asc' }; 
 let etySortConfig = { key: 'label', direction: 'asc' }; 
+let lenSortConfig = { key: 'length', direction: 'asc' };
 
 let activeOriginFilter = null;
 let currentOriginPage = 0;
+
+let activeLengthFilter = null;
+let currentLengthPage = 0;
 
 let activeTypeFilter = null; // "Fiil", "Canlı", "Renk", "Element"
 let activeTypeTitle = null;  // "Fiiller", "Canlılar", "Renkler", "Elementler"
@@ -44,7 +48,7 @@ const GREEK_TO_INTL_MAP = {
     'Ψ': 'X', 'Γ': 'X', 'Υ': 'Y', 'R': 'R', 'Ζ': 'Z'
 };
 
-// Türkçe Latin -> Orum üzerinden Uluslararası Latin (birebir GREEK_TO_INTL_MAP ile uyumlu)
+// Türkçe Latin -> Orum üzerinden Uluslararası Latin
 const ORUM_LATINIZATION_MAP = {};
 Object.keys(latinToGreekMap).forEach(ch => {
     const up = ch.toLocaleUpperCase('tr-TR');
@@ -54,7 +58,6 @@ Object.keys(latinToGreekMap).forEach(ch => {
     }
 });
 
-// zEKA gibi büyük/küçük harf sorununu tamamen engeller ve şapkalı harfleri temizler
 function convertToIntlLatin(str) {
     if (!str) return "";
     const cleaned = normalizeCircumflex(str);
@@ -106,11 +109,11 @@ const translations = {
         'nav_learn': 'Öğren',
         'nav_stats': 'Harf Dağılımı', 
         'nav_ety': 'Köken Dağılımı',
+        'nav_length': 'Uzunluk Dağılımı',
         'nav_fiiller': 'Fiiller', 
         'nav_canlilar': 'Canlılar', 
         'nav_renkler': 'Renkler', 
         'nav_elementler': 'Elementler',
-        'about_page_text': 'Çeviri', 
         'feedback_button_text': 'Geri Bildirim', 
         'search_placeholder': 'Kelime ara...', 
         'about_title': 'Hoş Geldiniz', 
@@ -131,7 +134,53 @@ const translations = {
     } 
 };
 
-// ==================== URL YÖNLENDİRİCİ (SAYFA NUMARASI DESTEKLİ) ====================
+// ==================== ÜST MENÜYÜ DÜZENLE (Çeviri kaldır, sırayı ayarla, Uzunluk ekle) ====================
+function customizeHeaderNav() {
+    // Çeviri linkini/butonunu kaldır
+    document.querySelectorAll('a, button').forEach(el => {
+        if (el.getAttribute('data-key') === 'about_page_text') {
+            el.remove();
+        }
+    });
+
+    // Masaüstü ve mobil menüleri bul ve Öğren -> Köken -> Harf -> Uzunluk sırasını uygula
+    const navGroups = document.querySelectorAll('header nav, #mobile-menu');
+    navGroups.forEach(nav => {
+        const learnEl = nav.querySelector('[data-key="nav_learn"]');
+        const etyEl = nav.querySelector('[data-key="nav_ety"]');
+        const statsEl = nav.querySelector('[data-key="nav_stats"]');
+
+        if (learnEl && etyEl && statsEl) {
+            const parent = learnEl.parentElement;
+            if (!parent) return;
+
+            // Öğren ilk ve renkli
+            learnEl.classList.add('text-primary', 'font-bold');
+            parent.insertBefore(learnEl, parent.firstChild);
+
+            // Sonra Köken, sonra Harf
+            learnEl.after(etyEl);
+            etyEl.after(statsEl);
+
+            // Harften sonra Uzunluk Dağılımı ekle (yoksa)
+            if (!parent.querySelector('[data-key="nav_length"]')) {
+                const lenBtn = document.createElement(statsEl.tagName);
+                lenBtn.className = statsEl.className;
+                lenBtn.setAttribute('data-key', 'nav_length');
+                if (lenBtn.tagName === 'A') lenBtn.href = '#uzunluk-dagilimi';
+                lenBtn.textContent = isGreek ? convertToGreek('Uzunluk Dağılımı') : 'Uzunluk Dağılımı';
+                lenBtn.onclick = (e) => {
+                    e.preventDefault();
+                    showLengthPage();
+                    document.getElementById('mobile-menu')?.classList.add('hidden');
+                };
+                statsEl.after(lenBtn);
+            }
+        }
+    });
+}
+
+// ==================== URL YÖNLENDİRİCİ ====================
 function setRoute(hash) {
     if (isNavigatingFromHash) return;
     const targetHash = hash === '' ? '' : (hash.startsWith('#') ? hash : '#' + hash);
@@ -160,6 +209,12 @@ function handleRouteChange() {
         showStatsPage(true);
     } else if (hash === 'koken-dagilimi') {
         showEtyPage(true);
+    } else if (hash === 'uzunluk-dagilimi') {
+        showLengthPage(true);
+    } else if (parts[0] === 'uzunluk') {
+        const len = parseInt(parts[1], 10) || 1;
+        const page = parts[2] ? Math.max(0, parseInt(parts[2], 10) - 1) : 0;
+        showLengthWordList(len, page, true);
     } else if (parts[0] === 'fiiller') {
         const page = parts[1] ? Math.max(0, parseInt(parts[1], 10) - 1) : 0;
         showTypeWordList('Fiil', 'Fiiller', page, true);
@@ -241,6 +296,8 @@ function initButtons() {
         if (!document.getElementById('alphabet-section').classList.contains('hidden')) {
             if (activeOriginFilter) {
                 showEtymologyWordList(activeOriginFilter, currentOriginPage, true);
+            } else if (activeLengthFilter !== null) {
+                showLengthWordList(activeLengthFilter, currentLengthPage, true);
             } else if (activeTypeFilter) {
                 showTypeWordList(activeTypeFilter, activeTypeTitle, currentTypePage, true);
             } else if (currentSelectedLetter) {
@@ -250,6 +307,7 @@ function initButtons() {
         }
         if (!document.getElementById('stats-section')?.classList.contains('hidden')) renderAlphabetStats();
         if (!document.getElementById('ety-section')?.classList.contains('hidden')) renderEtymologyStats();
+        if (!document.getElementById('length-section')?.classList.contains('hidden')) renderLengthStats();
     });
     updateThemeIcons();
 }
@@ -352,6 +410,7 @@ function selectWord(wordData, pText, forceNoHistory = false, subText = null, fro
         document.getElementById('random-word-card')?.classList.add('hidden');
         document.getElementById('stats-card')?.classList.add('hidden');
         document.getElementById('learn-section')?.classList.add('hidden');
+        document.getElementById('length-section')?.classList.add('hidden');
     }
     showResult(wordData); 
     if (!fromHash) setRoute(encodeURIComponent(wordData.Sözcük));
@@ -360,10 +419,11 @@ function selectWord(wordData, pText, forceNoHistory = false, subText = null, fro
 
 function hideAllSections() {
     activeOriginFilter = null;
+    activeLengthFilter = null;
     activeTypeFilter = null;
     activeTypeTitle = null;
     currentSelectedLetter = null;
-    ['welcome-box', 'random-word-card', 'stats-card', 'alphabet-section', 'stats-section', 'ety-section', 'learn-section'].forEach(id => {
+    ['welcome-box', 'random-word-card', 'stats-card', 'alphabet-section', 'stats-section', 'ety-section', 'length-section', 'learn-section'].forEach(id => {
         document.getElementById(id)?.classList.add('hidden');
     });
     const res = document.getElementById('result');
@@ -409,6 +469,139 @@ function showEtyPage(fromHash = false) {
     if (!fromHash) setRoute('koken-dagilimi');
 }
 
+// ==================== UZUNLUK DAĞILIMI BÖLÜMÜ ====================
+function ensureLengthSection() {
+    let sec = document.getElementById('length-section');
+    if (!sec) {
+        const statsSec = document.getElementById('stats-section');
+        if (!statsSec) return null;
+        sec = document.createElement('section');
+        sec.id = 'length-section';
+        sec.className = 'hidden mt-8 animate-fade-in';
+        sec.innerHTML = `<div id="length-container" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4"></div>`;
+        statsSec.parentNode.insertBefore(sec, statsSec.nextSibling);
+    }
+    return sec;
+}
+
+function showLengthPage(fromHash = false) {
+    hideAllSections();
+    const sec = ensureLengthSection();
+    if (sec) sec.classList.remove('hidden');
+    renderLengthStats();
+    if (!fromHash) setRoute('uzunluk-dagilimi');
+}
+
+function getWordLengthCount(word) {
+    if (!word) return 0;
+    return word.replace(/\s/g, '').length;
+}
+
+function renderLengthStats() {
+    const container = document.getElementById('length-container');
+    if (!container) return;
+
+    let lenMap = {};
+    let totalEntries = 0;
+    allWords.forEach(w => {
+        if (!w.Sözcük || w.Sözcük.trim() === "") return;
+        totalEntries++;
+        const len = getWordLengthCount(w.Sözcük.trim());
+        if (len > 0) lenMap[len] = (lenMap[len] || 0) + 1;
+    });
+
+    let lenData = Object.keys(lenMap).map(k => {
+        const length = parseInt(k, 10);
+        const count = lenMap[k];
+        return { length, count, percent: totalEntries > 0 ? (count / totalEntries * 100).toFixed(1) : '0.0' };
+    });
+
+    lenData.sort((a, b) => {
+        if (lenSortConfig.key === 'length') {
+            return lenSortConfig.direction === 'asc' ? a.length - b.length : b.length - a.length;
+        }
+        return lenSortConfig.direction === 'asc' ? b.count - a.count : a.count - b.count;
+    });
+
+    const t_uzunluk = isGreek ? convertToGreek('Uzunluk') : 'Uzunluk';
+    const t_adet = isGreek ? convertToGreek('Adet') : 'Adet';
+    const t_oran = isGreek ? convertToGreek('Oran') : 'Oran';
+
+    container.innerHTML = `<div class="col-span-full mb-8 flex justify-center items-center select-none"><div class="inline-flex items-center bg-subtle-light dark:bg-subtle-dark p-1.5 rounded-2xl border border-subtle-light dark:border-subtle-dark shadow-sm gap-2"><button onclick="setLenSort('length')" class="px-4 py-2 rounded-xl font-bold text-[11px] uppercase tracking-widest transition-all ${lenSortConfig.key === 'length' ? 'bg-primary text-white shadow-md' : 'opacity-50 hover:opacity-100'}">${t_uzunluk}</button><button onclick="setLenSort('count')" class="px-4 py-2 rounded-xl font-bold text-[11px] uppercase tracking-widest transition-all ${lenSortConfig.key === 'count' ? 'bg-primary text-white shadow-md' : 'opacity-50 hover:opacity-100'}">${t_adet}</button><div class="h-8 w-[1px] bg-foreground-light/10 dark:bg-foreground-dark/10 mx-1"></div><button onclick="toggleLenDirection()" class="w-10 h-10 flex items-center justify-center rounded-xl bg-primary text-white shadow-md"><span class="text-xl font-bold">${lenSortConfig.direction === 'asc' ? '↓' : '↑'}</span></button></div></div>`;
+
+    lenData.forEach(item => {
+        const box = document.createElement('div');
+        box.className = "bg-subtle-light dark:bg-subtle-dark rounded-xl border border-subtle-light dark:border-subtle-dark overflow-hidden shadow-sm select-none hover:border-primary transition-all flex flex-col h-full cursor-pointer group";
+        box.onclick = () => showLengthWordList(item.length, 0);
+        box.innerHTML = `<div class="bg-primary group-hover:opacity-90 text-white text-center py-2 font-bold text-xl transition-opacity">${item.length}</div><div class="flex divide-x divide-subtle-light dark:divide-subtle-dark text-center mt-auto"><div class="flex-1 py-3 leading-tight"><p class="text-[10px] opacity-50 uppercase font-bold mb-1">${t_adet}</p><p class="text-lg font-bold text-primary">${item.count}</p></div><div class="flex-1 py-3 leading-tight"><p class="text-[10px] opacity-50 uppercase font-bold mb-1">${t_oran}</p><p class="text-lg font-bold">%${item.percent}</p></div></div>`;
+        container.appendChild(box);
+    });
+}
+
+function setLenSort(key) { lenSortConfig.key = key; renderLengthStats(); }
+function toggleLenDirection() { lenSortConfig.direction = lenSortConfig.direction === 'asc' ? 'desc' : 'asc'; renderLengthStats(); }
+
+function showLengthWordList(targetLength, page = 0, fromHash = false) {
+    activeLengthFilter = targetLength;
+    currentLengthPage = page;
+    activeOriginFilter = null;
+    activeTypeFilter = null;
+    activeTypeTitle = null;
+    currentSelectedLetter = null;
+
+    ['welcome-box', 'random-word-card', 'stats-card', 'stats-section', 'ety-section', 'length-section', 'learn-section'].forEach(id => {
+        document.getElementById(id)?.classList.add('hidden');
+    });
+    const res = document.getElementById('result');
+    if (res) res.innerHTML = '';
+
+    const section = document.getElementById('alphabet-section');
+    section.classList.remove('hidden');
+
+    const list = document.getElementById('alphabet-list');
+    if (list) {
+        const labelText = isGreek ? convertToGreek(`${targetLength} Harfli Kelimeler`) : `${targetLength} Harfli Kelimeler`;
+        const backText = isGreek ? convertToGreek("Geri Dön") : "Geri Dön";
+        list.innerHTML = `<div class="col-span-full py-2 px-4 text-center font-bold text-primary text-lg flex flex-wrap items-center justify-center gap-4"><span>${labelText}</span><button onclick="showLengthPage()" class="text-xs bg-muted-light/20 px-3 py-1 rounded-lg hover:bg-primary hover:text-white transition-colors">${backText}</button></div>`;
+    }
+
+    const resultsDiv = document.getElementById('letter-results');
+    const pagDiv = document.getElementById('alphabet-pagination');
+    resultsDiv.innerHTML = "";
+    pagDiv.innerHTML = "";
+
+    const filtered = allWords.filter(w => {
+        if (!w.Sözcük || w.Sözcük.trim() === "") return false;
+        return getWordLengthCount(w.Sözcük.trim()) === targetLength;
+    }).sort((a, b) => a.Sözcük.localeCompare(b.Sözcük, 'tr'));
+
+    const start = page * PAGE_SIZE;
+    const end = start + PAGE_SIZE;
+    filtered.slice(start, end).forEach(item => {
+        const b = document.createElement('button');
+        b.className = "text-left p-3 rounded bg-white/5 border border-subtle-light dark:border-subtle-dark hover:border-primary transition-all truncate font-semibold text-sm select-none text-foreground-light dark:text-foreground-dark shadow-sm";
+        b.innerText = isGreek ? convertToGreek(item.Sözcük) : item.Sözcük;
+        b.onclick = () => selectWord(item, item.Sözcük, false, null, false);
+        resultsDiv.appendChild(b);
+    });
+
+    if (filtered.length > PAGE_SIZE) {
+        pagDiv.classList.remove('hidden');
+        for (let i = 0; i < Math.ceil(filtered.length / PAGE_SIZE); i++) {
+            const pBtn = document.createElement('button');
+            pBtn.className = `w-10 h-10 flex items-center justify-center rounded font-bold transition-all select-none ${i === page ? 'bg-primary text-white' : 'bg-subtle-light/50 dark:bg-subtle-dark hover:bg-primary/20'}`;
+            pBtn.innerText = i + 1;
+            pBtn.onclick = () => { showLengthWordList(targetLength, i); };
+            pagDiv.appendChild(pBtn);
+        }
+    }
+
+    if (!fromHash) {
+        const pageSuffix = page > 0 ? '/' + (page + 1) : '';
+        setRoute('uzunluk/' + targetLength + pageSuffix);
+    }
+}
+
 function showFiillerPage() { showTypeWordList("Fiil", "Fiiller", 0); }
 function showCanlilarPage() { showTypeWordList("Canlı", "Canlılar", 0); }
 function showRenklerPage() { showTypeWordList("Renk", "Renkler", 0); }
@@ -419,9 +612,10 @@ function showTypeWordList(targetType, titleName, page = 0, fromHash = false) {
     activeTypeTitle = titleName;
     currentTypePage = page;
     activeOriginFilter = null;
+    activeLengthFilter = null;
     currentSelectedLetter = null;
 
-    ['welcome-box', 'random-word-card', 'stats-card', 'stats-section', 'ety-section', 'learn-section'].forEach(id => {
+    ['welcome-box', 'random-word-card', 'stats-card', 'stats-section', 'ety-section', 'length-section', 'learn-section'].forEach(id => {
         document.getElementById(id)?.classList.add('hidden');
     });
     const res = document.getElementById('result');
@@ -555,11 +749,12 @@ function renderEtymologyStats() {
 function showEtymologyWordList(originName, page = 0, fromHash = false) {
     activeOriginFilter = originName;
     currentOriginPage = page;
+    activeLengthFilter = null;
     activeTypeFilter = null;
     activeTypeTitle = null;
     currentSelectedLetter = null;
 
-    ['welcome-box', 'random-word-card', 'stats-card', 'stats-section', 'ety-section', 'learn-section'].forEach(id => {
+    ['welcome-box', 'random-word-card', 'stats-card', 'stats-section', 'ety-section', 'length-section', 'learn-section'].forEach(id => {
         document.getElementById(id)?.classList.add('hidden');
     });
     const res = document.getElementById('result');
@@ -793,17 +988,33 @@ function updateText(lang) {
 
 function toggleMobileMenu() { document.getElementById('mobile-menu').classList.toggle('hidden'); }
 
-// ==================== ORUM DİLİ ÖĞRENME OYUNU ====================
-const ORUM_GAME_KEY = 'orum_learn_v8_state';
+// ==================== ORUM DİLİ ÖĞRENME OYUNU (KALICI İLERLEME) ====================
+const ORUM_GAME_KEY = 'orum_learn_state';
 const QUESTIONS_PER_ROUND = 12;
 
-let learnState = JSON.parse(localStorage.getItem(ORUM_GAME_KEY)) || {
-    points: 0,
-    unlockedStep: 1,
-    completedKeys: [],
-    weakKeys: [],
-    testsUnlocked: false
-};
+function loadLearnState() {
+    const saved = localStorage.getItem(ORUM_GAME_KEY);
+    if (saved) return JSON.parse(saved);
+
+    // Eski sürüm anahtarlarından varsa otomatik kurtar
+    const legacyKeys = ['orum_learn_v8_state', 'orum_learn_v7_state', 'orum_learn_v6_state', 'orum_learn_v5_state'];
+    for (const k of legacyKeys) {
+        const old = localStorage.getItem(k);
+        if (old) {
+            localStorage.setItem(ORUM_GAME_KEY, old);
+            return JSON.parse(old);
+        }
+    }
+    return {
+        points: 0,
+        unlockedStep: 1,
+        completedKeys: [],
+        weakKeys: [],
+        testsUnlocked: false
+    };
+}
+
+let learnState = loadLearnState();
 
 function saveLearnState() {
     localStorage.setItem(ORUM_GAME_KEY, JSON.stringify(learnState));
@@ -1004,7 +1215,6 @@ function shuffleArr(arr) {
     return arr.slice().sort(() => Math.random() - 0.5);
 }
 
-// Çeldirici seçici: excludeSameIntl=true iken aynı uluslararası Latin değerine sahip eşdeğer harfi şıklardan çıkarır
 function pickConfusableDistractors(targetLat, pool, excludeSameIntl = false) {
     const targetIntl = ORUM_LATINIZATION_MAP[targetLat];
     const isForbidden = (l) => l === targetLat || (excludeSameIntl && ORUM_LATINIZATION_MAP[l] === targetIntl);
@@ -1030,13 +1240,11 @@ function sampleWithRepeats(arr, count) {
     return out;
 }
 
-// Kelimenin türünü normalize et (aynı türdeki çeldiricileri seçmek için)
 function getWordTypeKey(wordObj) {
     if (!wordObj || !wordObj.Tür) return "";
     return normalizeString(wordObj.Tür.split(/[,/]/)[0].trim());
 }
 
-// Aynı türden 3 çeldirici seç; yetmezse genel havuzdan tamamla
 function pickSameTypeDistractors(targetObj, pool, count = 3) {
     const targetType = getWordTypeKey(targetObj);
     const targetWordNorm = normalizeString(targetObj.Sözcük || "");
@@ -1057,7 +1265,6 @@ function pickSameTypeDistractors(targetObj, pool, count = 3) {
     return chosen;
 }
 
-// Orum harf sorusu: Türkçe (red) <-> Orum (blue)
 function buildOrumLetterQuestion(lat, allOrumLetters) {
     const gr = latinToGreekMap[lat] || lat;
     const distractors = pickConfusableDistractors(lat, allOrumLetters, false);
@@ -1079,7 +1286,6 @@ function buildOrumLetterQuestion(lat, allOrumLetters) {
     };
 }
 
-// Latin harf sorusu: bir yön hep Latin (yellow/amber), diğeri Türkçe (red) veya Orum (blue)
 function buildLatinLetterQuestion(lat, allOrumLetters) {
     const gr = latinToGreekMap[lat] || lat;
     const intl = ORUM_LATINIZATION_MAP[lat] || lat;
@@ -1146,7 +1352,6 @@ function generateQuestionsForNode(node) {
         return shuffleArr(allOrumLetters).slice(0, QUESTIONS_PER_ROUND).map(lat => buildLatinLetterQuestion(lat, allOrumLetters));
     }
 
-    // Sürekli Test 1: Orum Testi (12 soru, aynı türde çeldiriciler)
     if (node.type === 'orum_words') {
         if (validWords.length < 4) return [];
         return sampleWithRepeats(validWords, QUESTIONS_PER_ROUND).map(targetObj => {
@@ -1170,7 +1375,6 @@ function generateQuestionsForNode(node) {
         });
     }
 
-    // Sürekli Test 2: Latin Testi (12 soru, aynı türde çeldiriciler, büyük harf normalize)
     if (node.type === 'word_latin') {
         if (validWords.length < 4) return [];
         return sampleWithRepeats(validWords, QUESTIONS_PER_ROUND).map(targetObj => {
@@ -1197,7 +1401,6 @@ function generateQuestionsForNode(node) {
         });
     }
 
-    // Sürekli Test 3: Eş Anlamlı Testi (12 soru, aynı türde çeldiriciler)
     if (node.type === 'synonym_only') {
         const validSyn = validWords.filter(w => w['Eş Anlamlılar'] && w['Eş Anlamlılar'].trim().length > 1);
         if (validSyn.length < 4) return [];
@@ -1220,7 +1423,6 @@ function generateQuestionsForNode(node) {
         });
     }
 
-    // Sürekli Test 4: Tanım Testi (Tanım SORUDA, şıklarda sadece aynı türdeki kelimeler!)
     if (node.type === 'definition_only') {
         const validMeaning = validWords.filter(w => w.Açıklama && w.Açıklama.trim().length > 5);
         if (validMeaning.length < 4) return [];
@@ -1445,6 +1647,7 @@ async function fetchWords() {
     try { 
         const res = await fetch(url); 
         allWords = await res.json(); 
+        customizeHeaderNav();
         initButtons(); 
         setupSearch(); 
         calculateStats(); 
