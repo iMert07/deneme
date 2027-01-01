@@ -134,16 +134,14 @@ const translations = {
     } 
 };
 
-// ==================== ÜST MENÜYÜ DÜZENLE (Çeviri kaldır, sırayı ayarla, Uzunluk ekle) ====================
+// ==================== ÜST MENÜYÜ DÜZENLE ====================
 function customizeHeaderNav() {
-    // Çeviri linkini/butonunu kaldır
     document.querySelectorAll('a, button').forEach(el => {
         if (el.getAttribute('data-key') === 'about_page_text') {
             el.remove();
         }
     });
 
-    // Masaüstü ve mobil menüleri bul ve Öğren -> Köken -> Harf -> Uzunluk sırasını uygula
     const navGroups = document.querySelectorAll('header nav, #mobile-menu');
     navGroups.forEach(nav => {
         const learnEl = nav.querySelector('[data-key="nav_learn"]');
@@ -154,15 +152,12 @@ function customizeHeaderNav() {
             const parent = learnEl.parentElement;
             if (!parent) return;
 
-            // Öğren ilk ve renkli
             learnEl.classList.add('text-primary', 'font-bold');
             parent.insertBefore(learnEl, parent.firstChild);
 
-            // Sonra Köken, sonra Harf
             learnEl.after(etyEl);
             etyEl.after(statsEl);
 
-            // Harften sonra Uzunluk Dağılımı ekle (yoksa)
             if (!parent.querySelector('[data-key="nav_length"]')) {
                 const lenBtn = document.createElement(statsEl.tagName);
                 lenBtn.className = statsEl.className;
@@ -996,7 +991,6 @@ function loadLearnState() {
     const saved = localStorage.getItem(ORUM_GAME_KEY);
     if (saved) return JSON.parse(saved);
 
-    // Eski sürüm anahtarlarından varsa otomatik kurtar
     const legacyKeys = ['orum_learn_v8_state', 'orum_learn_v7_state', 'orum_learn_v6_state', 'orum_learn_v5_state'];
     for (const k of legacyKeys) {
         const old = localStorage.getItem(k);
@@ -1062,11 +1056,11 @@ const ENDLESS_TESTS = [
     { key: 'test_def', title: 'Tanım Testi', desc: 'Tanımdan aynı türde kelime bulma', points: 25, type: 'definition_only', icon: '?' }
 ];
 
+// Sürekli testlerin açılması için İKİ eşik dersin de (6. ve 12.) geçilmiş olması gerekir
 function isTestsUnlocked() {
-    if (learnState.testsUnlocked) return true;
     const orumDone = ['1','2','3','4','5'].every(k => learnState.completedKeys.includes(k)) || learnState.completedKeys.includes('6');
     const latinDone = ['7','8','9','10','11'].every(k => learnState.completedKeys.includes(k)) || learnState.completedKeys.includes('12');
-    return orumDone || latinDone;
+    return orumDone && latinDone;
 }
 
 function showLearnPage(fromHash = false) {
@@ -1118,7 +1112,7 @@ function renderEndlessTestsBar() {
         <div class="flex items-center justify-between mb-3">
             <h3 class="text-sm font-bold uppercase tracking-wider text-primary">Sürekli Yapılabilir Testler</h3>
             <span class="text-xs font-bold ${unlocked ? 'text-green-600' : 'text-muted-light dark:text-muted-dark'}">
-                ${unlocked ? 'Açık' : 'Kilitli (6. veya 12. eşik dersi geç)'}
+                ${unlocked ? 'Açık' : 'Kilitli'}
             </span>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
@@ -1138,7 +1132,7 @@ function renderEndlessTestsBar() {
     bar.querySelectorAll('.orum-endless-btn').forEach(btn => {
         btn.onclick = () => {
             if (!unlocked) {
-                showNotification("Bu testleri açmak için ilk 5 dersi bitir ya da doğrudan 6. / 12. eşik dersi geç.", "Kilitli");
+                showNotification("Bu testleri açmak için hem 6. hem de 12. eşik dersi tamamlamalısın.", "Kilitli");
                 return;
             }
             const t = ENDLESS_TESTS.find(x => x.key === btn.dataset.testKey);
@@ -1620,7 +1614,6 @@ function triggerOrumQuizAction() {
                             learnState.completedKeys.push(pk);
                         }
                     });
-                    learnState.testsUnlocked = true;
                 }
 
                 if (node.step >= learnState.unlockedStep && node.step < ORUM_PATH_NODES.length) {
