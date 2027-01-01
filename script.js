@@ -26,6 +26,80 @@ const PAGE_SIZE = 36;
 const customAlphabet = "ABCÇDEFGĞHIİJKLMNOÖPRSŞTUÜVXYZ".split("");
 const latinToGreekMap = { "a":"Α","A":"Α", "b":"Β","B":"Β", "c":"J","C":"J", "ç":"C","Ç":"C", "d":"D","D":"D", "e":"Ε","E":"Ε", "f":"F","F":"F", "g":"G","G":"G", "ğ":"Γ","Ğ":"Γ", "h":"Η","H":"Η", "ı":"Ь","I":"Ь", "i":"Ͱ","İ":"Ͱ", "j":"Σ","J":"Σ", "k":"Κ","K":"Κ", "l":"L","L":"L", "m":"Μ","M":"Μ", "n":"Ν","N":"Ν", "o":"Q","O":"Q", "ö":"Ω","Ö":"Ω", "p":"Π","P":"Π", "r":"Ρ","R":"Ρ", "s":"S","S":"S", "ş":"Ш","Ş":"Ш", "t":"Τ","T":"Τ", "u":"U","U":"U", "ü":"Υ","Ü":"Υ", "v":"V","V":"V", "x":"Ψ","X":"Ψ", "y":"R","Y":"R", "z":"Ζ","Z":"Z" };
 
+// ==================== SES EFEKTLERİ VE KALP KIRILMA ANİMASYONU ====================
+let audioCtx = null;
+
+function ensureQuizFXStyles() {
+    if (document.getElementById('orum-quiz-fx-styles')) return;
+    const style = document.createElement('style');
+    style.id = 'orum-quiz-fx-styles';
+    style.textContent = `
+        @keyframes orumHeartBreak {
+            0%   { transform: scale(1) rotate(0deg); }
+            20%  { transform: scale(1.35) rotate(-14deg); }
+            40%  { transform: scale(1.25) rotate(14deg); }
+            60%  { transform: scale(1.1) rotate(-8deg); }
+            80%  { transform: scale(1.05) rotate(6deg); }
+            100% { transform: scale(1) rotate(0deg); }
+        }
+        .orum-heart-break {
+            display: inline-block;
+            animation: orumHeartBreak 0.55s ease-in-out;
+        }
+    `;
+    document.head.appendChild(style);
+}
+
+function playFeedbackSound(isCorrect) {
+    try {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) return;
+        if (!audioCtx) audioCtx = new AudioContextClass();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+
+        const now = audioCtx.currentTime;
+        const gain = audioCtx.createGain();
+        gain.connect(audioCtx.destination);
+
+        if (isCorrect) {
+            // Doğru sesi: yukarı çıkan neşeli iki nota
+            const osc1 = audioCtx.createOscillator();
+            osc1.type = 'sine';
+            osc1.frequency.setValueAtTime(523.25, now); // C5
+            osc1.frequency.setValueAtTime(659.25, now + 0.09); // E5
+            gain.gain.setValueAtTime(0.14, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+            osc1.connect(gain);
+            osc1.start(now);
+            osc1.stop(now + 0.28);
+        } else {
+            // Yanlış sesi: aşağı inen yumuşak hata tonu
+            const osc = audioCtx.createOscillator();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(280, now);
+            osc.frequency.exponentialRampToValueAtTime(160, now + 0.24);
+            gain.gain.setValueAtTime(0.18, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+            osc.connect(gain);
+            osc.start(now);
+            osc.stop(now + 0.26);
+        }
+    } catch (e) {
+        // Ses çalınamazsa sessizce geç
+    }
+}
+
+function triggerHeartBreakAnimation() {
+    ensureQuizFXStyles();
+    const heartsEl = document.getElementById('orum-quiz-hearts');
+    if (heartsEl && heartsEl.parentElement) {
+        const container = heartsEl.parentElement;
+        container.classList.remove('orum-heart-break');
+        void container.offsetWidth; // Animasyonu yeniden tetikle
+        container.classList.add('orum-heart-break');
+    }
+}
+
 // İstatistik ve uzunluk/hece hesaplamalarında tire (-) ve sonrasını yok say
 function getCountableText(str) {
     if (!str) return "";
@@ -200,9 +274,8 @@ function updateHomeLearnBanner() {
 
     banner.innerHTML = `
         <div class="space-y-1">
-            <div class="text-[11px] font-bold uppercase tracking-wider opacity-90">${conv('ORUM DİLİ ÖĞRENME YOLU')}</div>
             <div class="text-2xl sm:text-3xl font-bold leading-tight">${conv('Eğlenerek Öğren')}</div>
-            <div class="text-xs sm:text-sm opacity-90">${conv('Özel Orum harflerini ve sözlükteki kelimeleri düğümlere tıklayarak keşfet.')}</div>
+            <div class="text-xs sm:text-sm opacity-90">${conv('Orum Dili harflerini kelimelerini keşfetmek için tıkla!')}</div>
         </div>
         <div class="shrink-0 bg-white/15 border border-white/30 px-4 py-2 rounded-xl font-bold text-sm sm:text-base whitespace-nowrap">
             ${conv(ptsText)}
@@ -1259,11 +1332,10 @@ function showLearnPage(fromHash = false) {
         learnSec.style.setProperty('margin-top', '0px', 'important');
         learnSec.style.setProperty('padding-top', '0px', 'important');
 
-        // İçerideki tüm boş kapsayıcı ve gizlenmiş mavi başlık kutularının boşluğunu tamamen sıfırla
         learnSec.querySelectorAll('div, section, header').forEach(el => {
             if (el.id === 'orum-endless-tests-bar' || el.id === 'orum-path-container') return;
             const txt = (el.textContent || '').toLocaleLowerCase('tr-TR');
-            if (txt.includes('eğlenerek öğren') && txt.includes('düğümlere tıklayarak')) {
+            if (txt.includes('eğlenerek öğren') && (txt.includes('düğümlere tıklayarak') || txt.includes('keşfetmek için'))) {
                 el.style.setProperty('display', 'none', 'important');
                 el.style.setProperty('margin', '0px', 'important');
                 el.style.setProperty('padding', '0px', 'important');
@@ -1297,7 +1369,6 @@ function showLearnPage(fromHash = false) {
     syncLearnUI();
     renderEndlessTestsBar();
 
-    // Testler çubuğunun kendisini ve #learn-section'a kadar olan tüm ebeveynlerini sıfırla
     const bar = document.getElementById('orum-endless-tests-bar');
     if (bar) {
         bar.style.setProperty('margin-top', '0px', 'important');
@@ -1310,7 +1381,6 @@ function showLearnPage(fromHash = false) {
             p.style.setProperty('row-gap', '0px', 'important');
             p = p.parentElement;
         }
-        // #learn-section içinde bar'dan önce gelen boş veya gizli kardeş elemanların boşluğunu sıfırla
         let prev = bar.previousElementSibling;
         while (prev) {
             prev.style.setProperty('display', 'none', 'important');
@@ -1659,6 +1729,7 @@ function generateQuestionsForNode(node) {
 let orumQuiz = { node: null, questions: [], idx: 0, hearts: 3, wrongs: 0, selected: null, checked: false, failed: false };
 
 function openOrumQuiz(node) {
+    ensureQuizFXStyles();
     const questions = generateQuestionsForNode(node);
     if (questions.length === 0) {
         showNotification("Kelime verileri henüz yüklenmedi, lütfen birkaç saniye bekleyin.", "Uyarı");
@@ -1685,7 +1756,7 @@ function renderOrumQuestion() {
 
     document.getElementById('orum-quiz-hearts').textContent = orumQuiz.hearts;
     document.getElementById('orum-quiz-progress').style.width = `${(orumQuiz.idx / orumQuiz.questions.length) * 100}%`;
-    document.getElementById('orum-quiz-feedback-title').textContent = '';
+    document.getElementById('orum-quiz-feedback-title').innerHTML = '';
     document.getElementById('orum-quiz-feedback-sub').innerHTML = '';
     const footer = document.getElementById('orum-quiz-footer');
     footer.className = 'border-t border-subtle-light dark:border-subtle-dark bg-subtle-light/50 dark:bg-subtle-dark/50 px-4 sm:px-8 py-4';
@@ -1742,14 +1813,17 @@ function triggerOrumQuizAction() {
             else if (b.dataset.val === orumQuiz.selected && !isCorrect) b.classList.add('border-red-500', 'bg-red-500/20');
         });
         if (isCorrect) {
+            playFeedbackSound(true);
             footer.className = 'border-t border-green-500 bg-green-500/15 px-4 sm:px-8 py-4 text-green-700 dark:text-green-300';
             fTitle.textContent = 'Doğru!';
             fSub.innerHTML = q.isLetter && q.noteHtml ? q.noteHtml : '';
             btn.textContent = 'Devam Et';
         } else {
+            playFeedbackSound(false);
             orumQuiz.wrongs++;
             orumQuiz.hearts = Math.max(0, orumQuiz.hearts - 1);
             document.getElementById('orum-quiz-hearts').textContent = orumQuiz.hearts;
+            triggerHeartBreakAnimation();
             if (orumQuiz.node.prevKeys && q.sourceLetter) {
                 const weakKey = findLessonKeyForLetter(q.sourceLetter, orumQuiz.node.groupOffset || 0);
                 if (weakKey) {
@@ -1761,7 +1835,9 @@ function triggerOrumQuizAction() {
                 }
             }
             footer.className = 'border-t border-red-500 bg-red-500/15 px-4 sm:px-8 py-4 text-red-700 dark:text-red-300';
-            fTitle.textContent = orumQuiz.hearts === 0 ? 'Canların bitti!' : `Yanlış (${orumQuiz.hearts} can kaldı)`;
+            fTitle.innerHTML = orumQuiz.hearts === 0
+                ? `<span class="inline-flex items-center gap-2"><span class="orum-heart-break">💔</span> Canların bitti!</span>`
+                : `<span class="inline-flex items-center gap-2"><span class="orum-heart-break">💔</span> Yanlış!</span>`;
             if (q.isLetter && q.noteHtml) {
                 fSub.innerHTML = q.noteHtml;
             } else {
@@ -1775,7 +1851,7 @@ function triggerOrumQuizAction() {
             renderOrumPath();
             document.getElementById('orum-quiz-body').innerHTML = `
                 <div class="bg-subtle-light dark:bg-subtle-dark border border-subtle-light dark:border-subtle-dark rounded-2xl p-8 text-center space-y-4">
-                    <div class="text-5xl">💔</div>
+                    <div class="text-5xl orum-heart-break">💔</div>
                     <h2 class="text-2xl font-bold">Bu turda canların bitti</h2>
                     <p class="text-sm opacity-80">Hata yaptığın ders grupları turuncu olarak işaretlendi. İstediğin kadar tekrar deneyebilirsin!</p>
                     <button onclick="openOrumQuiz(orumQuiz.node)" class="px-8 py-3 rounded-xl bg-primary text-white font-bold border-b-4 border-[#0d73a8]">Tekrar Dene</button>
